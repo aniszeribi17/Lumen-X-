@@ -66,7 +66,10 @@ select option {
 .lumen-shell {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  /* clip (not hidden) keeps sideways glow clipped WITHOUT creating a
+     scroll container, so position: sticky stays tied to the viewport
+     and chat composers can ride at the bottom like ChatGPT. */
+  overflow-x: clip;
     background: #0a0b0a;
 }
 .lumen-shell::before {
