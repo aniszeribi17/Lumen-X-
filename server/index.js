@@ -100,13 +100,13 @@ function groqMessages(systemText, contents) {
   return messages;
 }
 
-async function groqChatText({ systemText, contents, asJson = false, maxTokens = 4096 }) {
+async function groqChatText({ systemText, contents, asJson = false, maxTokens = 4096, timeoutMs = 60_000 }) {
   const apiKey = getGroqApiKey();
   if (!apiKey) return null;
   const messages = groqMessages(systemText, contents);
   if (!messages) return null;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60_000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
       method: 'POST',
@@ -135,36 +135,38 @@ async function groqChatText({ systemText, contents, asJson = false, maxTokens = 
   }
 }
 
-// Stream a Groq answer into an already-open Lumen SSE response, using the
-// same { t } chunks the browser expects. Returns true when any text was sent.
-async function groqStreamIntoRes(res, systemText, contents, isClientGone) {
+// Open a streaming Groq connection. Returns the response (headers arrived,
+// body ready to pump) or null when Groq cannot serve this request.
+async function connectGroqStream(systemText, contents, signal) {
   const apiKey = getGroqApiKey();
-  if (!apiKey) return false;
+  if (!apiKey) return null;
   const messages = groqMessages(systemText, contents);
-  if (!messages) return false;
-  const controller = new AbortController();
-  const connectTimer = setTimeout(() => controller.abort(), 20_000);
+  if (!messages) return null;
   let response;
   try {
     response = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
       method: 'POST',
-      signal: controller.signal,
+      signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({ model: GROQ_MODEL, messages, max_tokens: 2048, stream: true }),
     });
   } catch (error) {
     console.error('Groq stream connect failed:', error);
-    return false;
-  } finally {
-    clearTimeout(connectTimer);
+    return null;
   }
   if (!response || !response.ok || !response.body) {
     if (response) {
       const upstreamBody = await response.text().catch(() => '');
       console.error('Groq stream request failed:', response.status, upstreamBody.slice(0, 500));
     }
-    return false;
+    return null;
   }
+  return response;
+}
+
+// Pump an already-connected Groq stream into a Lumen SSE response, using
+// the same { t } chunks the browser expects. Returns true when text was sent.
+async function pumpGroqStream(res, response, isClientGone) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   const killer = setTimeout(() => { reader.cancel().catch(() => {}); }, 150_000);
@@ -205,6 +207,89 @@ async function groqStreamIntoRes(res, systemText, contents, isClientGone) {
     clearTimeout(killer);
   }
   return sentAny;
+}
+
+// Connect to Groq and pump its answer in one call (used where no race is
+// running). Returns true when any text was sent.
+async function groqStreamIntoRes(res, systemText, contents, isClientGone) {
+  const controller = new AbortController();
+  const connectTimer = setTimeout(() => controller.abort(), 20_000);
+  let response;
+  try {
+    response = await connectGroqStream(systemText, contents, controller.signal);
+  } finally {
+    clearTimeout(connectTimer);
+  }
+  if (!response) return false;
+  return pumpGroqStream(res, response, isClientGone);
+}
+
+// ---------------------------------------------------------------------------
+// Provider racing: Gemini and Groq are asked AT THE SAME TIME and the first
+// acceptable answer wins. One provider being slow or refusing no longer
+// decides the user's wait — only both failing at once can fail a request.
+// ---------------------------------------------------------------------------
+
+// One Gemini generateContent attempt on a random configured key.
+async function geminiTextOnce({ systemText, contents, asJson = false, maxTokens = 4096, timeoutMs = 45_000 }) {
+  const keys = getGeminiApiKeys();
+  if (keys.length === 0) return null;
+  const apiKey = keys[Math.floor(Math.random() * keys.length)];
+  const endpoint = new URL(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+  );
+  endpoint.searchParams.set('key', apiKey);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemText }] },
+        contents,
+        generationConfig: {
+          ...(asJson ? { responseMimeType: 'application/json' } : {}),
+          maxOutputTokens: maxTokens,
+        },
+      }),
+    });
+    if (!response.ok) {
+      const upstreamBody = await response.text().catch(() => '');
+      console.error('Gemini request failed:', response.status, upstreamBody.slice(0, 500));
+      return null;
+    }
+    const body = await response.json();
+    const text = body.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim() ?? '';
+    return text ? text : null;
+  } catch (error) {
+    console.error('Gemini request error:', error);
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// Race Gemini against Groq for a text answer. `accept` (optional) judges a
+// provider's raw text; a rejected answer counts as that provider failing,
+// so a malformed reply never beats a good one still in flight.
+async function raceTextProviders({ systemText, contents, asJson = false, maxTokens = 4096, accept = null, timeoutMs = 20_000 }) {
+  const attempt = (fn) => (async () => {
+    const text = await fn();
+    if (!text) throw new Error('provider returned nothing');
+    if (accept && !accept(text)) throw new Error('provider answer rejected');
+    return text;
+  })();
+  const racers = [attempt(() => geminiTextOnce({ systemText, contents, asJson, maxTokens, timeoutMs }))];
+  if (getGroqApiKey()) {
+    racers.push(attempt(() => groqChatText({ systemText, contents, asJson, maxTokens, timeoutMs })));
+  }
+  try {
+    return await Promise.any(racers);
+  } catch {
+    return null;
+  }
 }
 
 // The original system prompt, verbatim. ${languageLabel} is the only
@@ -604,61 +689,80 @@ async function streamChatReply(res, apiKey, systemText, contents) {
   // Chat asks for a low thinking level to keep first words fast; if the
   // model ever rejects that setting, the last attempt drops it and the
   // request behaves exactly like the plain one.
-  let response = null;
+  // Race every provider at once — Gemini on each configured key, plus the
+  // independent fallback provider — and stream from whoever connects
+  // first. The user waits for the FASTEST healthy provider, never for the
+  // slowest failing one; the losers are cancelled.
   const keys = getGeminiApiKeys();
   if (keys.length === 0) keys.push(apiKey);
-  const attempts = [
-    { delay: 0, thinking: true },
-    { delay: 1200, thinking: true },
-    { delay: 2500, thinking: false },
-  ];
-  for (let attemptIndex = 0; attemptIndex < attempts.length; attemptIndex += 1) {
-    const attempt = attempts[attemptIndex];
-    if (clientGone) break;
-    if (attempt.delay) await new Promise((resolve) => setTimeout(resolve, attempt.delay));
-    const endpoint = new URL(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent`,
-    );
-    // Rotate across every configured key: a refusal tied to one key must
-    // not burn all the attempts.
-    endpoint.searchParams.set('key', keys[attemptIndex % keys.length]);
-    endpoint.searchParams.set('alt', 'sse');
-    const generationConfig = { maxOutputTokens: 2048 };
-    if (attempt.thinking) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
+  const racers = [];
+  const addRacer = (kind, connect) => {
     const controller = new AbortController();
-    const connectTimer = setTimeout(() => controller.abort(), 25_000);
-    try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemText }] },
-          contents,
-          generationConfig,
-        }),
-      });
-    } catch (error) {
-      console.error('Gemini stream connect failed:', error);
-      response = null;
-    } finally {
-      clearTimeout(connectTimer);
-    }
-    if (response && response.ok && response.body) break;
-    if (response) {
-      const upstreamBody = await response.text().catch(() => '');
-      console.error('Gemini stream request failed:', response.status, upstreamBody.slice(0, 1000));
-      response = null;
-    }
+    const entry = { kind, controller, timer: null, promise: null };
+    entry.timer = setTimeout(() => controller.abort(), 15_000);
+    entry.promise = (async () => {
+      const connected = await connect(controller.signal);
+      if (!connected) throw new Error(`${kind} connect failed`);
+      return { entry, response: connected };
+    })();
+    racers.push(entry);
+  };
+  for (const key of keys) {
+    addRacer('gemini', async (signal) => {
+      const endpoint = new URL(
+        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent`,
+      );
+      endpoint.searchParams.set('key', key);
+      endpoint.searchParams.set('alt', 'sse');
+      let resp;
+      try {
+        resp = await fetch(endpoint, {
+          method: 'POST',
+          signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemText }] },
+            contents,
+            generationConfig: { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'low' } },
+          }),
+        });
+      } catch (error) {
+        console.error('Gemini stream connect failed:', error);
+        return null;
+      }
+      if (!resp || !resp.ok || !resp.body) {
+        if (resp) {
+          const upstreamBody = await resp.text().catch(() => '');
+          console.error('Gemini stream request failed:', resp.status, upstreamBody.slice(0, 1000));
+        }
+        return null;
+      }
+      return resp;
+    });
+  }
+  if (getGroqApiKey()) {
+    addRacer('groq', async (signal) => connectGroqStream(systemText, contents, signal));
+  }
+  let winner = null;
+  try {
+    winner = await Promise.any(racers.map((r) => r.promise));
+  } catch {
+    winner = null;
+  }
+  for (const r of racers) {
+    clearTimeout(r.timer);
+    if (!winner || r !== winner.entry) r.controller.abort();
+  }
+  let response = null;
+  let groqResponse = null;
+  if (winner) {
+    if (winner.entry.kind === 'groq') groqResponse = winner.response;
+    else response = winner.response;
   }
 
-  if (!response || !response.body) {
-    // Every Gemini key and attempt refused — before the user sees any
-    // error, try the second, independent provider on the same stream.
-    let groqSent = false;
-    if (!clientGone) {
-      groqSent = await groqStreamIntoRes(res, systemText, contents, () => clientGone);
-    }
+  if (!response && groqResponse) {
+    // The fallback provider won the race — pump its stream instead.
+    const groqSent = await pumpGroqStream(res, groqResponse, () => clientGone);
     clearInterval(heartbeat);
     if (!clientGone) {
       if (groqSent) {
@@ -670,6 +774,17 @@ async function streamChatReply(res, apiKey, systemText, contents) {
       } else {
         sendErrorAndDone("Lumen couldn't answer that. Please try again.");
       }
+      res.end();
+    }
+    return;
+  }
+
+  if (!response || !response.body) {
+    // Every provider failed to connect at once — the only path that can
+    // still show the error.
+    clearInterval(heartbeat);
+    if (!clientGone) {
+      sendErrorAndDone("Lumen couldn't answer that. Please try again.");
       res.end();
     }
     return;
@@ -771,61 +886,30 @@ ${prompt}`
   }
 
   try {
-    const endpoint = new URL(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-    );
-    endpoint.searchParams.set('key', apiKey);
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60_000);
-
-    let response;
-    try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: {
-                        parts: [
-              {
-                text:
-                  mode === 'scam'
-                    ? buildScamSystemPrompt(LANGUAGE_LABELS[language])
-                    : mode === 'conversation'
-                      ? buildConversationSystemPrompt(LANGUAGE_LABELS[language])
-                                            : deep ? buildDeepSystemPrompt(LANGUAGE_LABELS[language]) : buildSystemPrompt(LANGUAGE_LABELS[language]),
-                
-              },
-            ],
-            
-          },
-          contents: [{ role: 'user', parts }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-                        maxOutputTokens: deep ? 16384 : 8192,
-         
-          },
-        }),
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    if (!response.ok) {
-      const upstreamBody = await response.text();
-      console.error('Gemini analysis request failed:', response.status, upstreamBody.slice(0, 1000));
-      return res.status(502).json({ error: "Lumen couldn't finish that read. Please try again." });
-    }
-
-    const responseBody = await response.json();
-    const text = responseBody.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? '')
-      .join('')
-      .trim();
+    const systemText =
+      mode === 'scam'
+        ? buildScamSystemPrompt(LANGUAGE_LABELS[language])
+        : mode === 'conversation'
+          ? buildConversationSystemPrompt(LANGUAGE_LABELS[language])
+          : deep
+            ? buildDeepSystemPrompt(LANGUAGE_LABELS[language])
+            : buildSystemPrompt(LANGUAGE_LABELS[language]);
+    const text = await raceTextProviders({
+      systemText,
+      contents: [{ role: 'user', parts }],
+      asJson: true,
+      maxTokens: deep ? 16384 : 8192,
+      accept: (candidate) => {
+        try {
+          return isValidAnalysis(JSON.parse(stripJsonFences(candidate)));
+        } catch {
+          return false;
+        }
+      },
+    });
 
     if (!text) {
-      return res.status(500).json({ error: "Lumen couldn't find enough detail to explain that yet." });
+      return res.status(502).json({ error: "Lumen couldn't finish that read. Please try again." });
     }
 
     const result = JSON.parse(stripJsonFences(text));
@@ -920,45 +1004,15 @@ ${JSON.stringify(body.analysis)}`,
   }
 
   try {
-    const endpoint = new URL(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-    );
-    endpoint.searchParams.set('key', apiKey);
+    const text = await raceTextProviders({
+      systemText: buildChatSystemPrompt(LANGUAGE_LABELS[language]),
+      contents,
+      maxTokens: 2048,
+    });
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60_000);
-
-    let response;
-    try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: buildChatSystemPrompt(LANGUAGE_LABELS[language]) }],
-          },
-          contents,
-          generationConfig: {
-            maxOutputTokens: 2048,
-          },
-        }),
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    if (!response.ok) {
-      const upstreamBody = await response.text();
-      console.error('Gemini chat request failed:', response.status, upstreamBody.slice(0, 1000));
+    if (!text) {
       return res.status(502).json({ error: "Lumen couldn't answer that. Please try again." });
     }
-
-    const responseBody = await response.json();
-    const text = responseBody.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? '')
-      .join('')
-      .trim();
 
     if (!text) {
       return res.status(500).json({ error: "Lumen couldn't find an answer for that yet." });
@@ -1020,45 +1074,15 @@ app.post('/api/lumen/support', async (req, res) => {
   }
 
   try {
-    const endpoint = new URL(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-    );
-    endpoint.searchParams.set('key', apiKey);
+    const text = await raceTextProviders({
+      systemText: buildSupportSystemPrompt(LANGUAGE_LABELS[language]),
+      contents,
+      maxTokens: 2048,
+    });
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60_000);
-
-    let response;
-    try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: buildSupportSystemPrompt(LANGUAGE_LABELS[language]) }],
-          },
-          contents,
-          generationConfig: {
-            maxOutputTokens: 2048,
-          },
-        }),
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    if (!response.ok) {
-      const upstreamBody = await response.text();
-      console.error('Gemini support request failed:', response.status, upstreamBody.slice(0, 1000));
+    if (!text) {
       return res.status(502).json({ error: "Lumen couldn't answer that. Please try again." });
     }
-
-    const responseBody = await response.json();
-    const text = responseBody.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? '')
-      .join('')
-      .trim();
 
     if (!text) {
       return res.status(500).json({ error: "Lumen couldn't find an answer for that yet." });
@@ -1121,45 +1145,15 @@ app.post('/api/lumen/general-chat', async (req, res) => {
   }
 
   try {
-    const endpoint = new URL(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-    );
-    endpoint.searchParams.set('key', apiKey);
+    const text = await raceTextProviders({
+      systemText: buildGeneralSystemPrompt(LANGUAGE_LABELS[language]),
+      contents,
+      maxTokens: 2048,
+    });
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60_000);
-
-    let response;
-    try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: buildGeneralSystemPrompt(LANGUAGE_LABELS[language]) }],
-          },
-          contents,
-          generationConfig: {
-            maxOutputTokens: 2048,
-          },
-        }),
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    if (!response.ok) {
-      const upstreamBody = await response.text();
-      console.error('Gemini general request failed:', response.status, upstreamBody.slice(0, 1000));
+    if (!text) {
       return res.status(502).json({ error: "Lumen couldn't answer that. Please try again." });
     }
-
-    const responseBody = await response.json();
-    const text = responseBody.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? '')
-      .join('')
-      .trim();
 
     if (!text) {
       return res.status(500).json({ error: "Lumen couldn't find an answer for that yet." });
@@ -1211,49 +1205,22 @@ app.post('/api/lumen/image', async (req, res) => {
   }
 
   try {
-    const endpoint = new URL(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-    );
-    endpoint.searchParams.set('key', apiKey);
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60_000);
-
-    let response;
-    try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: buildImageSystemPrompt(LANGUAGE_LABELS[language]) }],
-          },
-          contents: [{ role: 'user', parts }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            maxOutputTokens: 8192,
-          },
-        }),
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    if (!response.ok) {
-      const upstreamBody = await response.text();
-      console.error('Gemini image request failed:', response.status, upstreamBody.slice(0, 1000));
-      return res.status(502).json({ error: "Lumen couldn't read that image. Please try again." });
-    }
-
-    const responseBody = await response.json();
-    const text = responseBody.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? '')
-      .join('')
-      .trim();
+    const text = await raceTextProviders({
+      systemText: buildImageSystemPrompt(LANGUAGE_LABELS[language]),
+      contents: [{ role: 'user', parts }],
+      asJson: true,
+      maxTokens: 8192,
+      accept: (candidate) => {
+        try {
+          return isValidImageRead(JSON.parse(stripJsonFences(candidate)));
+        } catch {
+          return false;
+        }
+      },
+    });
 
     if (!text) {
-      return res.status(500).json({ error: "Lumen couldn't find enough detail in that image yet." });
+      return res.status(502).json({ error: "Lumen couldn't read that image. Please try again." });
     }
 
     const result = JSON.parse(stripJsonFences(text));
@@ -1314,49 +1281,22 @@ app.post('/api/lumen/image', async (req, res) => {
   }
 
   try {
-    const endpoint = new URL(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-    );
-    endpoint.searchParams.set('key', apiKey);
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60_000);
-
-    let response;
-    try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: buildShieldSystemPrompt(LANGUAGE_LABELS[language]) }],
-          },
-          contents: [{ role: 'user', parts }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            maxOutputTokens: 8192,
-          },
-        }),
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    if (!response.ok) {
-      const upstreamBody = await response.text();
-      console.error('Gemini shield request failed:', response.status, upstreamBody.slice(0, 1000));
-      return res.status(502).json({ error: "Lumen couldn't check that. Please try again." });
-    }
-
-    const responseBody = await response.json();
-    const replyText = responseBody.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? '')
-      .join('')
-      .trim();
+    const replyText = await raceTextProviders({
+      systemText: buildShieldSystemPrompt(LANGUAGE_LABELS[language]),
+      contents: [{ role: 'user', parts }],
+      asJson: true,
+      maxTokens: 8192,
+      accept: (candidate) => {
+        try {
+          return isValidShieldRead(JSON.parse(stripJsonFences(candidate)));
+        } catch {
+          return false;
+        }
+      },
+    });
 
     if (!replyText) {
-      return res.status(500).json({ error: "Lumen couldn't find enough detail to check that yet." });
+      return res.status(502).json({ error: "Lumen couldn't check that. Please try again." });
     }
 
     const result = JSON.parse(stripJsonFences(replyText));
@@ -1400,54 +1340,27 @@ app.post('/api/lumen/advisor', async (req, res) => {
   }
 
   try {
-    const endpoint = new URL(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-    );
-    endpoint.searchParams.set('key', apiKey);
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60_000);
-
-    let response;
-    try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: buildAdvisorSystemPrompt(LANGUAGE_LABELS[language]) }],
-          },
-          contents: [
-            {
-              role: 'user',
-              parts: [{ text: `My situation:\n${situation}` }],
-            },
-          ],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            maxOutputTokens: 8192,
-          },
-        }),
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    if (!response.ok) {
-      const upstreamBody = await response.text();
-      console.error('Gemini advisor request failed:', response.status, upstreamBody.slice(0, 1000));
-      return res.status(502).json({ error: "Lumen couldn't advise on that. Please try again." });
-    }
-
-    const responseBody = await response.json();
-    const replyText = responseBody.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? '')
-      .join('')
-      .trim();
+    const replyText = await raceTextProviders({
+      systemText: buildAdvisorSystemPrompt(LANGUAGE_LABELS[language]),
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: `My situation:\n${situation}` }],
+        },
+      ],
+      asJson: true,
+      maxTokens: 8192,
+      accept: (candidate) => {
+        try {
+          return isValidAdvisorRead(JSON.parse(stripJsonFences(candidate)));
+        } catch {
+          return false;
+        }
+      },
+    });
 
     if (!replyText) {
-      return res.status(500).json({ error: "Lumen couldn't find enough detail to advise on that yet." });
+      return res.status(502).json({ error: "Lumen couldn't advise on that. Please try again." });
     }
 
     const result = JSON.parse(stripJsonFences(replyText));
@@ -1509,49 +1422,22 @@ app.post('/api/lumen/study', async (req, res) => {
   }
 
   try {
-    const endpoint = new URL(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-    );
-    endpoint.searchParams.set('key', apiKey);
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60_000);
-
-    let response;
-    try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: buildStudySystemPrompt(LANGUAGE_LABELS[language]) }],
-          },
-          contents: [{ role: 'user', parts }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            maxOutputTokens: 8192,
-          },
-        }),
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    if (!response.ok) {
-      const upstreamBody = await response.text();
-      console.error('Gemini study request failed:', response.status, upstreamBody.slice(0, 1000));
-      return res.status(502).json({ error: "Lumen couldn't solve that. Please try again." });
-    }
-
-    const responseBody = await response.json();
-    const replyText = responseBody.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? '')
-      .join('')
-      .trim();
+    const replyText = await raceTextProviders({
+      systemText: buildStudySystemPrompt(LANGUAGE_LABELS[language]),
+      contents: [{ role: 'user', parts }],
+      asJson: true,
+      maxTokens: 8192,
+      accept: (candidate) => {
+        try {
+          return isValidStudyRead(JSON.parse(stripJsonFences(candidate)));
+        } catch {
+          return false;
+        }
+      },
+    });
 
     if (!replyText) {
-      return res.status(500).json({ error: "Lumen couldn't read that problem yet." });
+      return res.status(502).json({ error: "Lumen couldn't solve that. Please try again." });
     }
 
     const result = JSON.parse(stripJsonFences(replyText));
@@ -1690,49 +1576,21 @@ function botLabelFor(text, state) {
 }
 
 async function botGemini(systemPrompt, contents, asJson) {
-  const keys = getGeminiApiKeys();
-  const endpoint = new URL(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-  );
-  const delays = [2000, 4000, 6000, 10000];
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    try {
-      // Rotate across every configured key, one key per attempt.
-      endpoint.searchParams.set('key', keys[attempt % keys.length]);
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents,
-          generationConfig: asJson
-            ? { responseMimeType: 'application/json', maxOutputTokens: 8192 }
-            : { maxOutputTokens: 4096 },
-        }),
-      });
-      if (!response.ok) throw new Error(`Gemini bot request failed: ${response.status}`);
-      const body = await response.json();
-      const text =
-        body.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim() ?? '';
-      if (text) return text;
-      throw new Error('Gemini bot request returned an empty reply');
-    } catch (error) {
-      if (attempt === 4) {
-        console.error('Bot Gemini failed after retries:', error);
-        break;
-      }
-      await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
-    }
+  // Race both providers for the answer; if the whole race fails, run it
+  // once more after a short pause before giving up to the busy message.
+  const accept = asJson ? (text) => botParseJson(text) !== null : null;
+  for (let round = 0; round < 2; round += 1) {
+    const text = await raceTextProviders({
+      systemText: systemPrompt,
+      contents,
+      asJson,
+      maxTokens: asJson ? 8192 : 4096,
+      accept,
+    });
+    if (text) return text;
+    if (round === 0) await new Promise((resolve) => setTimeout(resolve, 3000));
   }
-  // Every Gemini key refused — the bots fall back to the second provider
-  // too, so a Google burst no longer silences them.
-  const fallbackText = await groqChatText({
-    systemText: systemPrompt,
-    contents,
-    asJson,
-    maxTokens: asJson ? 8192 : 4096,
-  });
-  if (fallbackText) return fallbackText;
+  console.error('Bot providers failed after two race rounds');
   return null;
 }
 
