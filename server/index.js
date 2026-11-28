@@ -52,12 +52,159 @@ function stripJsonFences(value) {
     .trim();
 }
 
+function getGeminiApiKeys() {
+  return [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_2, process.env.GEMINI_API_KEY_3]
+    .map((value) => (typeof value === 'string' ? value.trim() : ''))
+    .filter((value) => value.length > 0);
+}
+
 function getGeminiApiKey() {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
+  const keys = getGeminiApiKeys();
+  if (keys.length === 0) {
     throw new Error('GEMINI_API_KEY is not configured.');
   }
-  return apiKey;
+  // Spread requests across every configured key, so one key hitting its
+  // limit no longer takes the whole app down with it.
+  return keys[Math.floor(Math.random() * keys.length)];
+}
+
+// ---------------------------------------------------------------------------
+// Second, independent answer provider (Groq) — used only when every Gemini
+// key has refused. The system prompts are shared, so Lumen's identity and
+// rules are identical whichever provider answers. GROQ_API_KEY lives in the
+// environment only, never in code.
+// ---------------------------------------------------------------------------
+
+const GROQ_MODEL = process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile';
+const GROQ_BASE_URL = (process.env.GROQ_BASE_URL?.trim() || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
+
+function getGroqApiKey() {
+  const apiKey = process.env.GROQ_API_KEY?.trim();
+  return apiKey ? apiKey : null;
+}
+
+// Convert Gemini-style contents to OpenAI-style messages. Returns null when
+// any part is not plain text (e.g. an image) — those requests stay
+// Gemini-only, because the fallback model here is text-only.
+function groqMessages(systemText, contents) {
+  const messages = [{ role: 'system', content: systemText }];
+  for (const entry of Array.isArray(contents) ? contents : []) {
+    const parts = Array.isArray(entry?.parts) ? entry.parts : [];
+    let text = '';
+    for (const part of parts) {
+      if (typeof part?.text !== 'string') return null;
+      text += part.text;
+    }
+    messages.push({ role: entry?.role === 'model' ? 'assistant' : 'user', content: text });
+  }
+  return messages;
+}
+
+async function groqChatText({ systemText, contents, asJson = false, maxTokens = 4096 }) {
+  const apiKey = getGroqApiKey();
+  if (!apiKey) return null;
+  const messages = groqMessages(systemText, contents);
+  if (!messages) return null;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60_000);
+  try {
+    const response = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        messages,
+        max_tokens: maxTokens,
+        ...(asJson ? { response_format: { type: 'json_object' } } : {}),
+      }),
+    });
+    if (!response.ok) {
+      const upstreamBody = await response.text().catch(() => '');
+      console.error('Groq fallback request failed:', response.status, upstreamBody.slice(0, 500));
+      return null;
+    }
+    const body = await response.json();
+    const text = body.choices?.[0]?.message?.content?.trim() ?? '';
+    return text ? text : null;
+  } catch (error) {
+    console.error('Groq fallback failed:', error);
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// Stream a Groq answer into an already-open Lumen SSE response, using the
+// same { t } chunks the browser expects. Returns true when any text was sent.
+async function groqStreamIntoRes(res, systemText, contents, isClientGone) {
+  const apiKey = getGroqApiKey();
+  if (!apiKey) return false;
+  const messages = groqMessages(systemText, contents);
+  if (!messages) return false;
+  const controller = new AbortController();
+  const connectTimer = setTimeout(() => controller.abort(), 20_000);
+  let response;
+  try {
+    response = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({ model: GROQ_MODEL, messages, max_tokens: 2048, stream: true }),
+    });
+  } catch (error) {
+    console.error('Groq stream connect failed:', error);
+    return false;
+  } finally {
+    clearTimeout(connectTimer);
+  }
+  if (!response || !response.ok || !response.body) {
+    if (response) {
+      const upstreamBody = await response.text().catch(() => '');
+      console.error('Groq stream request failed:', response.status, upstreamBody.slice(0, 500));
+    }
+    return false;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const killer = setTimeout(() => { reader.cancel().catch(() => {}); }, 150_000);
+  let buffer = '';
+  let sentAny = false;
+  try {
+    for (;;) {
+      if (isClientGone()) {
+        reader.cancel().catch(() => {});
+        break;
+      }
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let idx = buffer.indexOf('\n');
+      while (idx >= 0) {
+        const line = buffer.slice(0, idx).trim();
+        buffer = buffer.slice(idx + 1);
+        idx = buffer.indexOf('\n');
+        if (!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if (!data || data === '[DONE]') continue;
+        try {
+          const payload = JSON.parse(data);
+          const text = payload.choices?.[0]?.delta?.content ?? '';
+          if (text) {
+            sentAny = true;
+            res.write(`data: ${JSON.stringify({ t: text })}\n\n`);
+          }
+        } catch {
+          // ignore partial lines
+        }
+      }
+    }
+  } catch (error) {
+    console.error('Groq stream read failed:', error);
+  } finally {
+    clearTimeout(killer);
+  }
+  return sentAny;
 }
 
 // The original system prompt, verbatim. ${languageLabel} is the only
@@ -458,18 +605,23 @@ async function streamChatReply(res, apiKey, systemText, contents) {
   // model ever rejects that setting, the last attempt drops it and the
   // request behaves exactly like the plain one.
   let response = null;
+  const keys = getGeminiApiKeys();
+  if (keys.length === 0) keys.push(apiKey);
   const attempts = [
     { delay: 0, thinking: true },
     { delay: 1200, thinking: true },
     { delay: 2500, thinking: false },
   ];
-  for (const attempt of attempts) {
+  for (let attemptIndex = 0; attemptIndex < attempts.length; attemptIndex += 1) {
+    const attempt = attempts[attemptIndex];
     if (clientGone) break;
     if (attempt.delay) await new Promise((resolve) => setTimeout(resolve, attempt.delay));
     const endpoint = new URL(
       `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:streamGenerateContent`,
     );
-    endpoint.searchParams.set('key', apiKey);
+    // Rotate across every configured key: a refusal tied to one key must
+    // not burn all the attempts.
+    endpoint.searchParams.set('key', keys[attemptIndex % keys.length]);
     endpoint.searchParams.set('alt', 'sse');
     const generationConfig = { maxOutputTokens: 2048 };
     if (attempt.thinking) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
@@ -501,9 +653,23 @@ async function streamChatReply(res, apiKey, systemText, contents) {
   }
 
   if (!response || !response.body) {
+    // Every Gemini key and attempt refused — before the user sees any
+    // error, try the second, independent provider on the same stream.
+    let groqSent = false;
+    if (!clientGone) {
+      groqSent = await groqStreamIntoRes(res, systemText, contents, () => clientGone);
+    }
     clearInterval(heartbeat);
     if (!clientGone) {
-      sendErrorAndDone("Lumen couldn't answer that. Please try again.");
+      if (groqSent) {
+        try {
+          res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+        } catch {
+          // socket already gone
+        }
+      } else {
+        sendErrorAndDone("Lumen couldn't answer that. Please try again.");
+      }
       res.end();
     }
     return;
@@ -1524,14 +1690,15 @@ function botLabelFor(text, state) {
 }
 
 async function botGemini(systemPrompt, contents, asJson) {
-  const apiKey = getGeminiApiKey();
+  const keys = getGeminiApiKeys();
   const endpoint = new URL(
     `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
   );
-  endpoint.searchParams.set('key', apiKey);
   const delays = [2000, 4000, 6000, 10000];
   for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
+      // Rotate across every configured key, one key per attempt.
+      endpoint.searchParams.set('key', keys[attempt % keys.length]);
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1552,11 +1719,20 @@ async function botGemini(systemPrompt, contents, asJson) {
     } catch (error) {
       if (attempt === 4) {
         console.error('Bot Gemini failed after retries:', error);
-        return null;
+        break;
       }
       await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
     }
   }
+  // Every Gemini key refused — the bots fall back to the second provider
+  // too, so a Google burst no longer silences them.
+  const fallbackText = await groqChatText({
+    systemText: systemPrompt,
+    contents,
+    asJson,
+    maxTokens: asJson ? 8192 : 4096,
+  });
+  if (fallbackText) return fallbackText;
   return null;
 }
 
