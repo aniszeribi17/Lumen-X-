@@ -355,7 +355,7 @@ export async function researchTopic(input: LumenResearchInput): Promise<LumenRes
 }
 
 
-async function streamRequest(path: string, input: unknown, onChunk: (text: string) => void): Promise<string> {
+async function streamRequestOnce(path: string, input: unknown, onChunk: (text: string) => void): Promise<string> {
   const delays = [1500, 3000, 5000, 8000];
   let response: Response | null = null;
   let lastError: unknown = null;
@@ -428,6 +428,25 @@ async function streamRequest(path: string, input: unknown, onChunk: (text: strin
   const reply = full.trim();
   if (!reply) throw new Error("Lumen couldn't find an answer for that yet.");
   return reply;
+}
+
+// A stream that fails before a single word arrives is retried silently, so
+// a brief upstream refusal never reaches the user as an error. This is safe
+// because streamRequestOnce only throws when nothing was shown yet.
+async function streamRequest(path: string, input: unknown, onChunk: (text: string) => void): Promise<string> {
+  const delays = [2000, 4000];
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await streamRequestOnce(path, input, onChunk);
+    } catch (error) {
+      lastError = error;
+    }
+    if (attempt < 2) {
+      await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Request failed.');
 }
 
 /** Follow-up chat with the reply written live, chunk by chunk. */
