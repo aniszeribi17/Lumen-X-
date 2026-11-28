@@ -50,8 +50,8 @@ export interface LumenAnalysis {
     deep?: LumenDeepDive;
   /** Short label for the reply's tone, e.g. "Calm and direct". */
   replyTone: string;
-}async function fetchWithRetry(url: string, init: RequestInit, attempts = 5): Promise<Response> {
-  const delays = [1500, 3000, 5000, 8000];
+}async function fetchWithRetry(url: string, init: RequestInit, attempts = 3): Promise<Response> {
+  const delays = [1000, 2500];
   let lastError: unknown = null;
   for (let attempt = 0; attempt < attempts; attempt++) {
     try {
