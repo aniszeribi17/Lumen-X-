@@ -1832,7 +1832,7 @@ function FollowUpChat({
         <p className="mt-4 text-sm leading-6 text-destructive" role="alert" data-testid="status-chat-error">{error}</p>
       )}
 
-      <form onSubmit={handleChatSubmit} className="mt-5 flex items-center gap-2">
+      <form onSubmit={handleChatSubmit} className="sticky bottom-3 z-20 mt-5 flex items-center gap-2 rounded-2xl border border-border/80 bg-[#101210]/95 p-2 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.85)] backdrop-blur">
         <input
           type="text"
           value={input}
@@ -2460,7 +2460,7 @@ function GeneralChat({
         <p className="mt-4 text-sm leading-6 text-destructive" role="alert" data-testid="status-talk-error">{error}</p>
       )}
 
-      <form onSubmit={handleTalkSubmit} className="mt-5 flex items-center gap-2">
+      <form onSubmit={handleTalkSubmit} className="sticky bottom-3 z-20 mt-5 flex items-center gap-2 rounded-2xl border border-border/80 bg-[#101210]/95 p-2 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.85)] backdrop-blur">
         <input
           type="text"
           value={input}
@@ -2538,7 +2538,7 @@ function GeneralChat({
         <p className="mt-4 text-sm leading-6 text-destructive" role="alert" data-testid="status-support-error">{error}</p>
       )}
 
-      <form onSubmit={handleSupportSubmit} className="mt-5 flex items-center gap-2">
+      <form onSubmit={handleSupportSubmit} className="sticky bottom-3 z-20 mt-5 flex items-center gap-2 rounded-2xl border border-border/80 bg-[#101210]/95 p-2 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.85)] backdrop-blur">
         <input
           type="text"
           value={input}
