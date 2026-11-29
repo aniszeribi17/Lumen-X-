@@ -1584,6 +1584,7 @@ function botLabelFor(text, state) {
   else if (/[\u4E00-\u9FFF]/.test(text)) state.label = 'Chinese';
   else if (/[\uAC00-\uD7AF]/.test(text)) state.label = 'Korean';
   else if (/[\u0400-\u04FF]/.test(text)) state.label = 'Russian';
+  else if (/[A-Za-z\u00C0-\u00FF\u1E00-\u1EFF]/.test(text)) return "the language of the user's message";
   return state.label;
 }
 
