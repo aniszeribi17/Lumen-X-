@@ -666,6 +666,33 @@ app.get('/api/healthz', (req, res) => {
   res.json({ status: 'ok' });
 });
 
+app.get('/privacy', (req, res) => {
+  res.type('html').send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen X — Privacy Policy</title>
+<style>body{background:#0a0b0a;color:#e8e8e8;font-family:system-ui,Arial,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.7}h1,h2{color:#d5ff3d}a{color:#d5ff3d}</style>
+</head>
+<body>
+<h1>Lumen X — Privacy Policy</h1>
+<p>Last updated: 29 November 2026</p>
+<p>Lumen X is an AI companion app designed by Anis Zeribi. It is available as a web app and through chat bots on Telegram and Facebook Messenger. This policy explains what data Lumen X handles and why.</p>
+<h2>What data we handle</h2>
+<p>When you use Lumen X, you send messages, questions or images so the app can answer you. When you message our Facebook Page, Facebook sends your message and your Page-scoped user ID to our server so the bot can reply to you in the same conversation.</p>
+<h2>How we use it</h2>
+<p>Your message is used only to generate your answer. Messages are processed by AI language-model providers to produce a reply. We do not sell your data, we do not use it for advertising, and we do not build profiles about you.</p>
+<h2>Storage</h2>
+<p>Lumen X has no user accounts and no database of conversations. Chat history used to keep a bot conversation coherent is held temporarily in server memory and is not kept permanently.</p>
+<h2>Your choices</h2>
+<p>You can stop using the bot at any time by simply not messaging the Page. To ask about or delete any data connected to you, contact us at contact.lumenxai@gmail.com.</p>
+<h2>Contact</h2>
+<p>Lumen X — contact.lumenxai@gmail.com</p>
+</body>
+</html>`);
+});
+
 
 async function streamChatReply(res, apiKey, systemText, contents) {
   // Open the stream to the browser FIRST, before contacting Gemini, so the
