@@ -75,7 +75,7 @@ function getGeminiApiKey() {
 // environment only, never in code.
 // ---------------------------------------------------------------------------
 
-const GROQ_MODEL = process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile';
+const GROQ_MODEL = process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-120b';
 const GROQ_BASE_URL = (process.env.GROQ_BASE_URL?.trim() || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
 
 function getGroqApiKey() {
@@ -290,6 +290,21 @@ async function raceTextProviders({ systemText, contents, asJson = false, maxToke
   } catch {
     return null;
   }
+}
+
+// Long conversations must never hit a wall: when a history grows past the
+// working window, the oldest turns are dropped and the chat continues.
+// (The follow-up route re-injects its original analysis on every request,
+// so trimming its visible history loses nothing.)
+function trimConversation(messages, maxCount = 40, maxChars = 24000) {
+  let out = messages.slice(-maxCount);
+  let total = out.reduce((sum, message) => sum + message.text.length, 0);
+  while (out.length > 1 && total > maxChars) {
+    total -= out[0].text.length;
+    out = out.slice(1);
+  }
+  while (out.length > 1 && out[0].role !== 'user') out = out.slice(1);
+  return out;
 }
 
 // The original system prompt, verbatim. ${languageLabel} is the only
@@ -960,10 +975,8 @@ app.post('/api/lumen/chat', async (req, res) => {
     !isValidAnalysis(body.analysis) ||
     prompt.length > 50000 ||
     messages.length === 0 ||
-    messages.length > 40 ||
     messages[messages.length - 1].role !== 'user' ||
-    messages.some((message) => message.text.length > 4000) ||
-    totalChars > 30000
+    messages.some((message) => message.text.length > 4000)
   ) {
     return res.status(400).json({ error: 'Please ask a follow-up question about the analysis.' });
   }
@@ -993,7 +1006,7 @@ ${JSON.stringify(body.analysis)}`,
       role: 'model',
       parts: [{ text: 'Understood — I have the original input and my earlier analysis. Ask me anything about it.' }],
     },
-    ...messages.map((message) => ({
+    ...trimConversation(messages).map((message) => ({
       role: message.role === 'assistant' ? 'model' : 'user',
       parts: [{ text: message.text }],
     })),
@@ -1048,10 +1061,8 @@ app.post('/api/lumen/support', async (req, res) => {
   if (
     language === null ||
     messages.length === 0 ||
-    messages.length > 40 ||
     messages[messages.length - 1].role !== 'user' ||
-    messages.some((message) => message.text.length > 4000) ||
-    totalChars > 30000
+    messages.some((message) => message.text.length > 4000)
   ) {
     return res.status(400).json({ error: 'Please write what is on your mind.' });
   }
@@ -1064,7 +1075,7 @@ app.post('/api/lumen/support', async (req, res) => {
     return res.status(503).json({ error: 'Lumen is not connected yet. Please try again later.' });
   }
 
-  const contents = messages.map((message) => ({
+  const contents = trimConversation(messages).map((message) => ({
     role: message.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: message.text }],
   }));
@@ -1119,10 +1130,8 @@ app.post('/api/lumen/general-chat', async (req, res) => {
   if (
     language === null ||
     messages.length === 0 ||
-    messages.length > 40 ||
     messages[messages.length - 1].role !== 'user' ||
-    messages.some((message) => message.text.length > 4000) ||
-    totalChars > 30000
+    messages.some((message) => message.text.length > 4000)
   ) {
     return res.status(400).json({ error: 'Please write what is on your mind.' });
   }
@@ -1135,7 +1144,7 @@ app.post('/api/lumen/general-chat', async (req, res) => {
     return res.status(503).json({ error: 'Lumen is not connected yet. Please try again later.' });
   }
 
-  const contents = messages.map((message) => ({
+  const contents = trimConversation(messages).map((message) => ({
     role: message.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: message.text }],
   }));
@@ -1456,7 +1465,9 @@ app.post('/api/lumen/study', async (req, res) => {
     console.error('Lumen study failed:', error);
     return res.status(502).json({ error: "Lumen couldn't solve that. Please try again." });
   }
-  app.post('/api/lumen/research', async (req, res) => {
+});
+
+app.post('/api/lumen/research', async (req, res) => {
   const body = req.body ?? {};
   const question = typeof body.question === 'string' ? body.question.trim() : '';
   const language = ['ar', 'en', 'tr', 'de', 'pt', 'ru', 'es', 'zh', 'ko', 'ja', 'vi', 'dz'].includes(body.language)
@@ -1550,10 +1561,8 @@ app.post('/api/lumen/study', async (req, res) => {
     return res.status(502).json({ error: "Lumen couldn't research that. Please try again." });
   }
 });
-      
-});
-      
-      // Unknown API routes get a JSON 404, not the web page.
+
+// Unknown API routes get a JSON 404, not the web page.
 // ===== Lumen Bot: the same assistant on Telegram and Messenger =====
 // One brain, two thin adapters. Chat state lives in memory only.
 
@@ -1562,6 +1571,9 @@ const botStates = new Map();
 function getBotState(id) {
   if (!botStates.has(id)) {
     botStates.set(id, { mode: 'chat', history: [], label: 'English' });
+    if (botStates.size > 500) {
+      botStates.delete(botStates.keys().next().value);
+    }
   }
   return botStates.get(id);
 }
@@ -1621,6 +1633,9 @@ async function botBrainInner(state, text) {
       return null;
     }
     state.history.push({ role: 'model', parts: [{ text: reply }] });
+    if (state.history.length > 30) {
+      state.history.splice(0, state.history.length - 30);
+    }
     state.history = state.history.slice(-20);
     return reply;
   }
