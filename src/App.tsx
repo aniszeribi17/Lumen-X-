@@ -1062,7 +1062,7 @@ function Home() {
                       <div className="border-t border-border/70 pt-4">
                         <p className="font-display text-[1.05rem] font-semibold leading-none tracking-[-0.045em] text-foreground">lumen <span className="text-primary">x</span></p>
                         <p className="mt-2 text-sm leading-6 text-muted-foreground">Your life, clearer.</p>
-                        <p className="mt-1 text-sm leading-6 text-muted-foreground" onClick={handleDesignerTap}>Designed by Anis Zeribi</p>
+                        <p className="mt-1 select-none text-sm leading-6 text-muted-foreground" style={{ WebkitTouchCallout: 'none', touchAction: 'manipulation' }} onClick={handleDesignerTap}>Designed by Anis Zeribi</p>
                         {statsGateOpen && (
                           <div className="mt-3 rounded-lg border border-border/90 p-3">
                             {savedStatsKey ? (
