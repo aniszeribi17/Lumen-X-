@@ -11,6 +11,7 @@
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -20,6 +21,61 @@ const LANGUAGE_LABELS = { ar: 'Arabic', en: 'English', tr: 'Turkish', de: 'Germa
 
 // Attached screenshots arrive as data URLs, which can be a few MB — allow big JSON bodies.
 app.use(express.json({ limit: '12mb' }));
+
+// ---------------------------------------------------------------------------
+// Private owner statistics (added 2026-11-30): anonymous counts only — how
+// many visits the site received and how many answers each door served.
+// No IPs, no user data, nothing about visitors is stored. Only requests
+// from a real browser count, so uptime pings never inflate the numbers.
+// The page that shows the numbers opens only with the secret word in the
+// STATS_KEY environment variable; without it the route answers 404.
+// ---------------------------------------------------------------------------
+const STATS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'stats.json');
+const stats = (() => {
+  try {
+    const raw = JSON.parse(fs.readFileSync(STATS_FILE, 'utf8'));
+    if (raw && typeof raw === 'object' && raw.totals && raw.days) return raw;
+  } catch { /* first run or unreadable file: start fresh */ }
+  return { since: new Date().toISOString(), totals: { visits: 0, answers: 0, installs: 0, doors: {} }, days: {} };
+})();
+if (typeof stats.totals.installs !== 'number') stats.totals.installs = 0;
+let statsSaveTimer = null;
+function saveStats() {
+  if (statsSaveTimer) return;
+  statsSaveTimer = setTimeout(() => {
+    statsSaveTimer = null;
+    fs.writeFile(STATS_FILE, JSON.stringify(stats), () => {});
+  }, 5000);
+}
+function statsToday() {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers' }).format(new Date());
+  if (!stats.days[day]) stats.days[day] = { visits: 0, answers: 0, installs: 0, doors: {} };
+  if (typeof stats.days[day].installs !== 'number') stats.days[day].installs = 0;
+  return stats.days[day];
+}
+app.use((req, res, next) => {
+  res.on('finish', () => {
+    if (res.statusCode !== 200) return;
+    const ua = req.headers['user-agent'] || '';
+    if (!ua.includes('Mozilla')) return;
+    try {
+      if (req.method === 'GET' && req.path === '/') {
+        stats.totals.visits += 1;
+        statsToday().visits += 1;
+        saveStats();
+      } else if (req.method === 'POST' && req.path.startsWith('/api/lumen/')) {
+        const door = req.path.slice('/api/lumen/'.length).replace(/[^a-z-]/g, '') || 'other';
+        stats.totals.answers += 1;
+        stats.totals.doors[door] = (stats.totals.doors[door] || 0) + 1;
+        const today = statsToday();
+        today.answers += 1;
+        today.doors[door] = (today.doors[door] || 0) + 1;
+        saveStats();
+      }
+    } catch { /* counting must never break a request */ }
+  });
+  next();
+});
 
 // ---------------------------------------------------------------------------
 // Helpers ported from the original server
@@ -664,6 +720,29 @@ function validDeep(value) {
 
 app.get('/api/healthz', (req, res) => {
   res.json({ status: 'ok' });
+});
+
+app.post('/api/stats/install', (req, res) => {
+  const ua = req.headers['user-agent'] || '';
+  if (ua.includes('Mozilla')) {
+    try {
+      stats.totals.installs += 1;
+      statsToday().installs += 1;
+      saveStats();
+    } catch { /* ignore */ }
+  }
+  res.status(204).end();
+});
+
+app.get('/stats', (req, res) => {
+  const key = process.env.STATS_KEY;
+  if (!key || req.query.key !== key) return res.status(404).send('Not found');
+  const today = statsToday();
+  const doorRows = (doors) => Object.entries(doors).sort((a, b) => b[1] - a[1])
+    .map(([d, n]) => '<tr><td>' + d + '</td><td>' + n + '</td></tr>').join('') || '<tr><td>-</td><td>0</td></tr>';
+  const dayRows = Object.entries(stats.days).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 14)
+    .map(([d, v]) => '<tr><td>' + d + '</td><td>' + v.visits + '</td><td>' + v.answers + '</td></tr>').join('');
+  res.type('html').send('<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex">\n<title>Lumen X - Private stats</title>\n<style>body{background:#0a0b0a;color:#e8e8e8;font-family:system-ui,Arial,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.7}h1,h2{color:#d5ff3d}table{border-collapse:collapse;margin:12px 0}td{border:1px solid #333;padding:6px 14px}.big{font-size:2em;color:#d5ff3d}</style>\n</head>\n<body>\n<h1>Lumen X - private stats</h1>\n<p>Counting since ' + String(stats.since).slice(0, 10) + '. Anonymous counts only: no visitor data is stored. A full server redeploy can reset the stored counts.</p>\n<h2>Today</h2>\n<p>Visits: <span class="big">' + today.visits + '</span> &nbsp; Answers served: <span class="big">' + today.answers + '</span> &nbsp; Installs: <span class="big">' + today.installs + '</span></p>\n<table>' + doorRows(today.doors) + '</table>\n<h2>All time</h2>\n<p>Visits: <span class="big">' + stats.totals.visits + '</span> &nbsp; Answers served: <span class="big">' + stats.totals.answers + '</span> &nbsp; Installs: <span class="big">' + stats.totals.installs + '</span></p>\n<table>' + doorRows(stats.totals.doors) + '</table>\n<h2>Last days</h2>\n<table><tr><td>Day</td><td>Visits</td><td>Answers</td></tr>' + dayRows + '</table>\n</body>\n</html>');
 });
 
 app.get('/privacy', (req, res) => {
