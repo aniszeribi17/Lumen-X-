@@ -189,6 +189,30 @@ function Home() {
   const [projectTitle, setProjectTitle] = useState('');
   const [openProjectId, setOpenProjectId] = useState<number | null>(null);
   const [dataCleared, setDataCleared] = useState(false);
+  const statsTapRef = useRef<{ count: number; last: number }>({ count: 0, last: 0 });
+  const [statsGateOpen, setStatsGateOpen] = useState(false);
+  const [statsKeyInput, setStatsKeyInput] = useState('');
+  const [savedStatsKey, setSavedStatsKey] = useState<string>(() => { try { return localStorage.getItem('lumenx_stats_key') || ''; } catch { return ''; } });
+  const handleDesignerTap = () => {
+    const now = Date.now();
+    const rec = statsTapRef.current;
+    rec.count = now - rec.last < 2500 ? rec.count + 1 : 1;
+    rec.last = now;
+    if (rec.count >= 7) { rec.count = 0; setStatsGateOpen(true); }
+  };
+  const openStatsPage = (key: string) => { window.open('/stats?key=' + encodeURIComponent(key), '_blank'); };
+  const saveStatsKeyAndOpen = () => {
+    const k = statsKeyInput.trim();
+    if (!k) return;
+    try { localStorage.setItem('lumenx_stats_key', k); } catch { /* ignore */ }
+    setSavedStatsKey(k);
+    setStatsKeyInput('');
+    openStatsPage(k);
+  };
+  const forgetStatsKey = () => {
+    try { localStorage.removeItem('lumenx_stats_key'); } catch { /* ignore */ }
+    setSavedStatsKey('');
+  };
   
   
   
@@ -1038,7 +1062,23 @@ function Home() {
                       <div className="border-t border-border/70 pt-4">
                         <p className="font-display text-[1.05rem] font-semibold leading-none tracking-[-0.045em] text-foreground">lumen <span className="text-primary">x</span></p>
                         <p className="mt-2 text-sm leading-6 text-muted-foreground">Your life, clearer.</p>
-                        <p className="mt-1 text-sm leading-6 text-muted-foreground">Designed by Anis Zeribi</p>
+                        <p className="mt-1 text-sm leading-6 text-muted-foreground" onClick={handleDesignerTap}>Designed by Anis Zeribi</p>
+                        {statsGateOpen && (
+                          <div className="mt-3 rounded-lg border border-border/90 p-3">
+                            {savedStatsKey ? (
+                              <div className="flex flex-col gap-2">
+                                <button type="button" onClick={() => openStatsPage(savedStatsKey)} data-testid="button-open-stats" className="h-10 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">Open my numbers</button>
+                                <button type="button" onClick={forgetStatsKey} data-testid="button-forget-stats-key" className="text-left text-xs text-muted-foreground transition-colors hover:text-foreground">Forget the word on this device</button>
+                              </div>
+                            ) : (
+                              <div className="flex flex-col gap-2">
+                                <input value={statsKeyInput} onChange={(e) => setStatsKeyInput(e.target.value)} placeholder="Your secret word" autoComplete="off" data-testid="input-stats-key" className="h-10 rounded-lg border border-border/90 bg-transparent px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground" />
+                                <button type="button" onClick={saveStatsKeyAndOpen} data-testid="button-save-stats-key" className="h-10 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">Save and open</button>
+                              </div>
+                            )}
+                            <button type="button" onClick={() => setStatsGateOpen(false)} className="mt-2 text-left text-xs text-muted-foreground transition-colors hover:text-foreground">Close</button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </>
