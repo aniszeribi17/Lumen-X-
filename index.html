@@ -72,6 +72,11 @@
         });
       }
         </script>
+        <script>
+          window.addEventListener('appinstalled', function () {
+            try { fetch('/api/stats/install', { method: 'POST', keepalive: true }); } catch (e) {}
+          });
+        </script>
   </body>
 </html>
     
