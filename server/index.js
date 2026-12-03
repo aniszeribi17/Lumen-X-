@@ -98,6 +98,107 @@ function parseImageData(imageData) {
   return { mimeType, data };
 }
 
+// ---- Your Ear: audio parsing, the listening prompt, song fingerprinting ----
+const EAR_MIME_TYPES = new Set([
+  'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/ogg',
+  'audio/aac', 'audio/mp4', 'audio/m4a', 'audio/flac', 'audio/webm', 'audio/aiff',
+  'audio/x-aiff', 'video/mp4', 'video/webm', 'video/quicktime', 'video/mpeg',
+]);
+
+function parseAudioData(audioData) {
+  const normalized = audioData.trim();
+  const match = normalized.match(/^data:([a-z0-9.+-]+\/[a-z0-9.+-]+);base64,(.+)$/is);
+  let mimeType = match?.[1]?.toLowerCase() ?? 'audio/mpeg';
+  if (mimeType === 'audio/m4a') mimeType = 'audio/mp4';
+  if (mimeType === 'audio/x-wav' || mimeType === 'audio/wave') mimeType = 'audio/wav';
+  if (mimeType === 'audio/mp3') mimeType = 'audio/mpeg';
+  const data = (match?.[2] ?? normalized).replace(/\s/g, '');
+  if (!EAR_MIME_TYPES.has(mimeType)) throw new Error('Unsupported audio type.');
+  if (!data || !/^[a-z\d+/]+={0,2}$/i.test(data) || data.length % 4 === 1) {
+    throw new Error('Audio data must be valid base64.');
+  }
+  return { mimeType, data };
+}
+
+function buildEarSystemPrompt(languageLabel) {
+  return [
+    'You are Lumen, the listening ear inside the Lumen X app, designed by Anis Zeribi.',
+    'You are given one audio clip: it may be music, speech, both, or ambient sound.',
+    'Listen carefully and answer with pure JSON only — no markdown, no extra text.',
+    'The JSON shape is exactly:',
+    '{"kind":"music|speech|music_and_speech|ambient|unknown","headline":"one short line","description":"two to four sentences","transcript":"the words spoken, or empty","spokenLanguage":"the language of the speech, or empty","tone":["one to four tone words"],"energy":"low|medium|high","musicGuess":{"title":"...","artist":"...","confidence":"low|medium|high"} or null,"voiceGuess":{"who":"...","work":"...","confidence":"low|medium|high"} or null}',
+    'Honesty rules, never break them:',
+    '- If you are not fairly sure which song this is, set musicGuess to null. Never invent a title or an artist.',
+    '- If you recognize a famous voice or a scene, give your best guess in voiceGuess with an honest confidence. Never claim an episode number or a timestamp — you cannot know them.',
+    '- The tone words describe how the voice or the music FEELS: tense, excited, calm, sad, joyful, angry, tired, hopeful — choose what truly fits.',
+    `Write headline, description and tone words in ${languageLabel}. Keep the transcript in the language actually spoken.`,
+  ].join('\n');
+}
+
+function normalizeEarRead(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const str = (v) => (typeof v === 'string' ? v : '');
+  const guess = (g, keys) => {
+    if (!g || typeof g !== 'object') return null;
+    const out = {};
+    for (const k of keys) out[k] = str(g[k]);
+    out.confidence = ['low', 'medium', 'high'].includes(g.confidence) ? g.confidence : 'low';
+    return Object.values(out).some((v) => v) ? out : null;
+  };
+  const tone = Array.isArray(raw.tone) ? raw.tone.filter((t) => typeof t === 'string' && t).slice(0, 4) : [];
+  const headline = str(raw.headline);
+  const description = str(raw.description);
+  if (!headline && !description) return null;
+  return {
+    kind: ['music', 'speech', 'music_and_speech', 'ambient'].includes(raw.kind) ? raw.kind : 'unknown',
+    headline,
+    description,
+    transcript: str(raw.transcript),
+    spokenLanguage: str(raw.spokenLanguage),
+    tone,
+    energy: ['low', 'medium', 'high'].includes(raw.energy) ? raw.energy : 'medium',
+    musicGuess: guess(raw.musicGuess, ['title', 'artist']),
+    voiceGuess: guess(raw.voiceGuess, ['who', 'work']),
+  };
+}
+
+async function identifySongWithAudD(buffer, mimeType) {
+  const token = process.env.AUDD_API_TOKEN;
+  if (!token) return { enabled: false, song: null };
+  try {
+    const form = new FormData();
+    form.append('api_token', token);
+    form.append('file', new Blob([buffer], { type: mimeType }), 'lumen-ear-clip');
+    form.append('return', 'apple_music,spotify');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 25_000);
+    let response;
+    try {
+      response = await fetch('https://api.audd.io/', { method: 'POST', body: form, signal: controller.signal });
+    } finally {
+      clearTimeout(timeout);
+    }
+    const body = await response.json().catch(() => null);
+    const r = body?.status === 'success' ? body.result : null;
+    if (!r || !r.title) return { enabled: true, song: null };
+    return {
+      enabled: true,
+      song: {
+        title: String(r.title ?? ''),
+        artist: String(r.artist ?? ''),
+        album: String(r.album ?? ''),
+        releaseDate: String(r.release_date ?? ''),
+        label: String(r.label ?? ''),
+        link: String(r.song_link ?? ''),
+        timecode: String(r.timecode ?? ''),
+      },
+    };
+  } catch (error) {
+    console.warn('AudD identification failed:', error);
+    return { enabled: true, song: null };
+  }
+}
+
 // The model is told to answer with pure JSON, but if it wraps the answer in
 // ```json fences anyway, strip them before parsing.
 function stripJsonFences(value) {
@@ -1922,6 +2023,99 @@ app.get('/api/telegram/setup', async (req, res) => {
   const url = `https://${req.get('host')}/api/telegram/webhook`;
   const result = await tgApi(token, 'setWebhook', { url });
   return res.json({ webhook: url, telegram: result });
+});
+
+app.post('/api/lumen/ear', async (req, res) => {
+  const body = req.body ?? {};
+  const audioData =
+    typeof body.audioData === 'string' && body.audioData.trim() ? body.audioData.trim() : null;
+  const language = ['ar', 'en', 'tr', 'de', 'pt', 'ru', 'es', 'zh', 'ko', 'ja', 'vi', 'dz'].includes(body.language)
+    ? body.language
+    : body.language === undefined
+      ? 'en'
+      : null;
+
+  if (language === null || !audioData || audioData.length > 16_000_000) {
+    return res.status(400).json({ error: 'Please add an audio or video file first.' });
+  }
+
+  let apiKey;
+  try {
+    apiKey = getGeminiApiKey();
+  } catch (error) {
+    console.error('Gemini API key is unavailable:', error);
+    return res.status(503).json({ error: 'Lumen is not connected yet. Please try again later.' });
+  }
+
+  let parsed;
+  try {
+    parsed = parseAudioData(audioData);
+  } catch (error) {
+    console.warn('Invalid audio data received:', error);
+    return res.status(400).json({ error: 'That file could not be read. Try an audio file or a short video clip.' });
+  }
+
+  const buffer = Buffer.from(parsed.data, 'base64');
+
+  const geminiPromise = (async () => {
+    const endpoint = new URL(
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+    );
+    endpoint.searchParams.set('key', apiKey);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 90_000);
+    let response;
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: buildEarSystemPrompt(LANGUAGE_LABELS[language]) }],
+          },
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: 'Listen to this clip and analyze it.' },
+                { inlineData: { mimeType: parsed.mimeType, data: parsed.data } },
+              ],
+            },
+          ],
+          generationConfig: { maxOutputTokens: 4096, responseMimeType: 'application/json' },
+        }),
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+    if (!response.ok) throw new Error(`Gemini ear request failed: ${response.status}`);
+    const responseBody = await response.json();
+    const answer = responseBody.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text ?? '')
+      .join('')
+      .trim();
+    if (!answer) throw new Error('Empty ear answer.');
+    return normalizeEarRead(JSON.parse(stripJsonFences(answer)));
+  })();
+
+  const [auddResult, geminiResult] = await Promise.allSettled([
+    identifySongWithAudD(buffer, parsed.mimeType),
+    geminiPromise,
+  ]);
+
+  const analysis = geminiResult.status === 'fulfilled' ? geminiResult.value : null;
+  if (!analysis) {
+    if (geminiResult.status === 'rejected') console.error('Lumen ear analysis failed:', geminiResult.reason);
+    return res.status(502).json({ error: "Lumen couldn't listen to that. Please try again." });
+  }
+
+  const audd =
+    auddResult.status === 'fulfilled'
+      ? auddResult.value
+      : { enabled: Boolean(process.env.AUDD_API_TOKEN), song: null };
+
+  return res.json({ musicIdEnabled: audd.enabled, song: audd.song, analysis });
 });
 
 app.post('/api/telegram/webhook', async (req, res) => {
