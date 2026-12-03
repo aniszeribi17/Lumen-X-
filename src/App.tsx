@@ -660,6 +660,43 @@ function Home() {
     }
   };
 
+  const sendTalkFile = async (typedText: string, fileName: string, fileText: string) => {
+    if (isTalking) return;
+    const composed = '[Attached file: ' + fileName + ']\n' + fileText + '\n\n' + (typedText || 'Please read this file and tell me what matters in it.');
+    const nextMessages: LumenChatMessage[] = [...talkMessages, { role: 'user', text: composed, fileName, displayText: typedText }];
+    setTalkMessages(nextMessages);
+    setTalkInput('');
+    setTalkError('');
+    setIsTalking(true);
+    const talkRequestId = ++talkRequestIdRef.current;
+    let streamed = '';
+    try {
+      const reply = await generalChatStream({ messages: nextMessages, language }, (chunk) => {
+        if (talkRequestId !== talkRequestIdRef.current) return;
+        streamed += chunk;
+        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed }]);
+      });
+      if (talkRequestId !== talkRequestIdRef.current) return;
+      setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+    } catch (error) {
+      if (talkRequestId !== talkRequestIdRef.current) return;
+      if (!streamed) {
+        try {
+          const reply = await generalChat({ messages: nextMessages, language });
+          if (talkRequestId !== talkRequestIdRef.current) return;
+          setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+        } catch (fallbackError) {
+          if (talkRequestId !== talkRequestIdRef.current) return;
+          setTalkError(fallbackError instanceof Error && fallbackError.message ? fallbackError.message : 'Lumen could not answer that. Check your connection and try again.');
+        }
+      } else {
+        setTalkError(error instanceof Error && error.message ? error.message : 'Lumen could not answer that. Check your connection and try again.');
+      }
+    } finally {
+      if (talkRequestId === talkRequestIdRef.current) setIsTalking(false);
+    }
+  };
+
   const handleDoorFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -1332,6 +1369,7 @@ function Home() {
                     onInputChange={setTalkInput}
                     onSend={() => void sendTalk()}
                     onSendVoice={(text, audioUrl) => void sendTalkVoice(text, audioUrl)}
+                    onSendFile={(text, name, content) => void sendTalkFile(text, name, content)}
                     isSending={isTalking}
                     error={talkError}
                     language={language}
@@ -2607,12 +2645,66 @@ function VoicePicker({ language }: { language: LumenLanguage }) {
   );
 }
 
+// ---- File reading (Your Chat attachments: PDF + text files) ----
+type PdfJsLibLike = {
+  GlobalWorkerOptions: { workerSrc: string };
+  getDocument: (src: { data: ArrayBuffer }) => {
+    promise: Promise<{
+      numPages: number;
+      getPage: (n: number) => Promise<{ getTextContent: () => Promise<{ items: Array<{ str?: string }> }> }>;
+    }>;
+  };
+};
+let pdfJsPromise: Promise<PdfJsLibLike> | null = null;
+function loadPdfJs(): Promise<PdfJsLibLike> {
+  if (!pdfJsPromise) {
+    pdfJsPromise = new Promise((resolve, reject) => {
+      const w = window as unknown as { pdfjsLib?: PdfJsLibLike };
+      if (w.pdfjsLib) { resolve(w.pdfjsLib); return; }
+      const script = document.createElement('script');
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      script.onload = () => {
+        if (w.pdfjsLib) {
+          w.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          resolve(w.pdfjsLib);
+        } else reject(new Error('unavailable'));
+      };
+      script.onerror = () => reject(new Error('unavailable'));
+      document.head.appendChild(script);
+    });
+  }
+  return pdfJsPromise;
+}
+
+const FILE_TEXT_LIMIT = 9000;
+async function extractFileText(file: File): Promise<string> {
+  let raw = '';
+  if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+    const pdfjs = await loadPdfJs();
+    const data = await file.arrayBuffer();
+    const pdf = await pdfjs.getDocument({ data }).promise;
+    const pages: string[] = [];
+    for (let i = 1; i <= pdf.numPages; i += 1) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      pages.push(content.items.map((item) => item.str ?? '').join(' '));
+    }
+    raw = pages.join('\n');
+  } else {
+    raw = await file.text();
+  }
+  const clean = raw.trim();
+  if (!clean) throw new Error('empty');
+  return clean.length > FILE_TEXT_LIMIT ? clean.slice(0, FILE_TEXT_LIMIT) + '\n[... the rest of the file was cut off ...]' : clean;
+}
+
 function GeneralChat({
   messages,
   input,
   onInputChange,
   onSend,
   onSendVoice,
+  onSendFile,
   isSending,
   error,
   language,
@@ -2622,12 +2714,18 @@ function GeneralChat({
   onInputChange: (value: string) => void;
   onSend: () => void;
   onSendVoice: (text: string, audioUrl: string) => void;
+  onSendFile: (text: string, fileName: string, fileText: string) => void;
   isSending: boolean;
   error: string;
   language: LumenLanguage;
 }) {
   const handleTalkSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (pendingFile) {
+      onSendFile(input.trim(), pendingFile.name, pendingFile.text);
+      setPendingFile(null);
+      return;
+    }
     onSend();
   };
 
@@ -2641,6 +2739,31 @@ function GeneralChat({
   const speechAvailable =
     typeof window !== 'undefined' &&
     ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+
+  const [pendingFile, setPendingFile] = useState<{ name: string; text: string } | null>(null);
+  const [isReadingFile, setIsReadingFile] = useState(false);
+  const [fileError, setFileError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleAttachChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setFileError('That file is too large — 10 MB maximum.');
+      return;
+    }
+    setIsReadingFile(true);
+    setFileError('');
+    try {
+      const text = await extractFileText(file);
+      setPendingFile({ name: file.name, text });
+    } catch (readError) {
+      setFileError(readError instanceof Error && readError.message === 'empty' ? 'No readable text was found in that file.' : 'Lumen could not read that file. Try a PDF or a text file.');
+    } finally {
+      setIsReadingFile(false);
+    }
+  };
 
   useEffect(() => {
     return () => {
@@ -2753,7 +2876,13 @@ function GeneralChat({
               {message.audioUrl && (
                 <audio controls src={message.audioUrl} className="mb-2 w-full" data-testid={`audio-talk-message-${index}`} />
               )}
-              <span className="whitespace-pre-wrap" dir="auto">{message.text}</span>
+              {message.fileName && (
+                <span className="mb-2 flex items-center gap-2 rounded-lg border border-border/80 bg-background/40 px-2.5 py-2 text-xs font-semibold text-foreground">
+                  <Paperclip className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+                  <span className="min-w-0 truncate">{message.fileName}</span>
+                </span>
+              )}
+              <span className="whitespace-pre-wrap" dir="auto">{message.displayText ?? message.text}</span>
               {message.role === 'assistant' && (
                 <button type="button" onClick={() => toggleSpeak(index, message.text)} data-testid={`button-talk-listen-${index}`} aria-label={speakingIndex === index ? 'Stop listening' : 'Listen to this answer'} className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-[10px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   {speakingIndex === index ? <VolumeX className="h-3 w-3" strokeWidth={2} /> : <Volume2 className="h-3 w-3" strokeWidth={1.8} />}
@@ -2782,7 +2911,30 @@ function GeneralChat({
         </p>
       )}
 
+      {isReadingFile && (
+        <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">Reading your file…</p>
+      )}
+
+      {fileError && (
+        <p className="mt-4 text-sm leading-6 text-destructive" role="alert">{fileError}</p>
+      )}
+
+      {pendingFile && (
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/[.07] px-3.5 py-2.5 text-sm text-foreground">
+          <Paperclip className="h-4 w-4 shrink-0" strokeWidth={1.8} />
+          <span className="min-w-0 flex-1 truncate font-semibold">{pendingFile.name}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">Ready — press send</span>
+          <button type="button" onClick={() => setPendingFile(null)} aria-label="Remove the attached file" className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:text-foreground">
+            <X className="h-3.5 w-3.5" strokeWidth={2} />
+          </button>
+        </div>
+      )}
+
       <form onSubmit={handleTalkSubmit} className="sticky bottom-3 z-20 mt-5 flex items-center gap-2 rounded-2xl border border-border/80 bg-[#101210]/95 p-2 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.85)] backdrop-blur">
+        <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isReadingFile} data-testid="button-talk-attach" aria-label="Attach a file for Lumen to read" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border/90 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">
+          <Paperclip className="h-4 w-4" strokeWidth={1.9} />
+        </button>
+        <input ref={fileInputRef} type="file" accept=".pdf,.txt,.md,.csv,.json,.log,application/pdf,text/plain,text/markdown,text/csv,application/json" onChange={(event) => void handleAttachChange(event)} className="hidden" data-testid="input-talk-file" />
         <input
           type="text"
           value={input}
@@ -2797,7 +2949,7 @@ function GeneralChat({
             <Mic className="h-4 w-4" strokeWidth={1.9} />
           </button>
         )}
-        <button type="submit" disabled={isSending || !input.trim()} data-testid="button-send-talk" aria-label="Send message" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">
+        <button type="submit" disabled={isSending || (!input.trim() && !pendingFile)} data-testid="button-send-talk" aria-label="Send message" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">
           <Send className="h-4 w-4" strokeWidth={1.9} />
         </button>
       </form>

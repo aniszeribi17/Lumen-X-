@@ -90,6 +90,8 @@ export interface LumenChatMessage {
   role: 'user' | 'assistant';
   text: string;
   audioUrl?: string;
+  fileName?: string;
+  displayText?: string;
 }
 
 export interface LumenChatInput {
