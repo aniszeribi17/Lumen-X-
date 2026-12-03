@@ -2039,9 +2039,8 @@ app.post('/api/lumen/ear', async (req, res) => {
     return res.status(400).json({ error: 'Please add an audio or video file first.' });
   }
 
-  let apiKey;
   try {
-    apiKey = getGeminiApiKey();
+    getGeminiApiKey();
   } catch (error) {
     console.error('Gemini API key is unavailable:', error);
     return res.status(503).json({ error: 'Lumen is not connected yet. Please try again later.' });
@@ -2058,45 +2057,23 @@ app.post('/api/lumen/ear', async (req, res) => {
   const buffer = Buffer.from(parsed.data, 'base64');
 
   const geminiPromise = (async () => {
-    const endpoint = new URL(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-    );
-    endpoint.searchParams.set('key', apiKey);
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 90_000);
-    let response;
-    try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: buildEarSystemPrompt(LANGUAGE_LABELS[language]) }],
-          },
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                { text: 'Listen to this clip and analyze it.' },
-                { inlineData: { mimeType: parsed.mimeType, data: parsed.data } },
-              ],
-            },
+    const text = await geminiTextOnce({
+      systemText: buildEarSystemPrompt(LANGUAGE_LABELS[language]),
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: 'Listen to this clip and analyze it.' },
+            { inlineData: { mimeType: parsed.mimeType, data: parsed.data } },
           ],
-          generationConfig: { maxOutputTokens: 4096, responseMimeType: 'application/json' },
-        }),
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
-    if (!response.ok) throw new Error(`Gemini ear request failed: ${response.status}`);
-    const responseBody = await response.json();
-    const answer = responseBody.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text ?? '')
-      .join('')
-      .trim();
-    if (!answer) throw new Error('Empty ear answer.');
-    return normalizeEarRead(JSON.parse(stripJsonFences(answer)));
+        },
+      ],
+      asJson: true,
+      maxTokens: 4096,
+      timeoutMs: 90_000,
+    });
+    if (!text) return null;
+    return normalizeEarRead(JSON.parse(stripJsonFences(text)));
   })();
 
   const [auddResult, geminiResult] = await Promise.allSettled([
