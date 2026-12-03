@@ -187,7 +187,7 @@ function Home() {
 
   useEffect(() => {
     try {
-      const trimmed = talkMessages.slice(-60).map((m) => ({ ...m, audioUrl: undefined, imageData: undefined }));
+      const trimmed = talkMessages.slice(-60).map((m) => ({ ...m, audioUrl: undefined, imageData: undefined, videoData: undefined }));
       window.localStorage.setItem('lumenx_talk_history_v1', JSON.stringify(trimmed));
     } catch {
       /* storage unavailable — history simply will not persist */
@@ -770,6 +770,45 @@ function Home() {
     const nextMessages: LumenChatMessage[] = [
       ...talkMessages,
       { role: 'user', text: typedText || 'What is in this photo? Read it and tell me what matters.', imageData },
+    ];
+    setTalkMessages(nextMessages);
+    setTalkInput('');
+    setTalkError('');
+    setIsTalking(true);
+    const talkRequestId = ++talkRequestIdRef.current;
+    let streamed = '';
+    try {
+      const reply = await generalChatStream({ messages: nextMessages, language }, (chunk) => {
+        if (talkRequestId !== talkRequestIdRef.current) return;
+        streamed += chunk;
+        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed }]);
+      });
+      if (talkRequestId !== talkRequestIdRef.current) return;
+      setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+    } catch (error) {
+      if (talkRequestId !== talkRequestIdRef.current) return;
+      if (!streamed) {
+        try {
+          const reply = await generalChat({ messages: nextMessages, language });
+          if (talkRequestId !== talkRequestIdRef.current) return;
+          setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+        } catch (fallbackError) {
+          if (talkRequestId !== talkRequestIdRef.current) return;
+          setTalkError(fallbackError instanceof Error && fallbackError.message ? fallbackError.message : 'Lumen could not answer that. Check your connection and try again.');
+        }
+      } else {
+        setTalkError(error instanceof Error && error.message ? error.message : 'Lumen could not answer that. Check your connection and try again.');
+      }
+    } finally {
+      if (talkRequestId === talkRequestIdRef.current) setIsTalking(false);
+    }
+  };
+
+  const sendTalkVideo = async (typedText: string, videoData: string) => {
+    if (isTalking) return;
+    const nextMessages: LumenChatMessage[] = [
+      ...talkMessages,
+      { role: 'user', text: typedText || 'Watch this video and tell me what matters in it.', videoData },
     ];
     setTalkMessages(nextMessages);
     setTalkInput('');
@@ -1604,6 +1643,7 @@ function Home() {
                     onSendVoice={(text, audioUrl) => void sendTalkVoice(text, audioUrl)}
                     onSendFile={(text, name, content) => void sendTalkFile(text, name, content)}
                     onSendImage={(text, data) => void sendTalkImage(text, data)}
+                    onSendVideo={(text, data) => void sendTalkVideo(text, data)}
                     onClearHistory={clearTalkHistory}
                     isSending={isTalking}
                     error={talkError}
@@ -3331,6 +3371,7 @@ function GeneralChat({
   onSendVoice,
   onSendFile,
   onSendImage,
+  onSendVideo,
   onClearHistory,
   isSending,
   error,
@@ -3343,6 +3384,7 @@ function GeneralChat({
   onSendVoice: (text: string, audioUrl: string) => void;
   onSendFile: (text: string, fileName: string, fileText: string) => void;
   onSendImage: (text: string, imageData: string) => void;
+  onSendVideo: (text: string, videoData: string) => void;
   onClearHistory: () => void;
   isSending: boolean;
   error: string;
@@ -3358,6 +3400,11 @@ function GeneralChat({
     if (pendingImage) {
       onSendImage(input.trim(), pendingImage.data);
       setPendingImage(null);
+      return;
+    }
+    if (pendingVideo) {
+      onSendVideo(input.trim(), pendingVideo.data);
+      setPendingVideo(null);
       return;
     }
     onSend();
@@ -3381,6 +3428,40 @@ function GeneralChat({
   const [pendingImage, setPendingImage] = useState<{ name: string; data: string } | null>(null);
   const [isPreparingImage, setIsPreparingImage] = useState(false);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingVideo, setPendingVideo] = useState<{ name: string; data: string } | null>(null);
+
+  const handleVideoChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('video/')) {
+      setFileError('That file is not a video. Try an MP4, WEBM, or MOV.');
+      return;
+    }
+    if (file.size > 7 * 1024 * 1024) {
+      setFileError('That video is too large — 7 MB maximum. A short clip works best.');
+      return;
+    }
+    setFileError('');
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setPendingImage(null);
+        setPendingVideo({ name: file.name, data: reader.result });
+      }
+    };
+    reader.onerror = () => setFileError('That video could not be read. Try another clip.');
+    reader.readAsDataURL(file);
+  };
+
+  const handleMediaChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file && file.type.startsWith('video/')) {
+      handleVideoChange(event);
+      return;
+    }
+    void handleImageChange(event);
+  };
 
   const handleImageChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -3394,6 +3475,7 @@ function GeneralChat({
     setFileError('');
     try {
       const prepared = await prepareImageForAnalysis(file);
+      setPendingVideo(null);
       setPendingImage({ name: file.name, data: prepared });
     } catch {
       setFileError('That image could not be prepared. Try a JPG, PNG, or WEBP under 10 MB.');
@@ -3597,6 +3679,9 @@ function GeneralChat({
               {message.imageData && (
                 <img src={message.imageData} alt="The photo you shared" className="mb-2 max-h-56 w-full rounded-lg border border-border/60 object-contain" data-testid={`img-talk-message-${index}`} />
               )}
+              {message.videoData && (
+                <video controls src={message.videoData} className="mb-2 max-h-56 w-full rounded-lg border border-border/60" data-testid={`video-talk-message-${index}`} />
+              )}
               {message.fileName && (
                 <span className="mb-2 flex items-center gap-2 rounded-lg border border-border/80 bg-background/40 px-2.5 py-2 text-xs font-semibold text-foreground">
                   <Paperclip className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
@@ -3672,15 +3757,26 @@ function GeneralChat({
         <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">Preparing your photo…</p>
       )}
 
+      {pendingVideo && (
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/[.07] px-3.5 py-2.5 text-sm text-foreground">
+          <video src={pendingVideo.data} className="h-10 w-10 shrink-0 rounded-md border border-border/60 object-cover" muted preload="metadata" />
+          <span className="min-w-0 flex-1 truncate font-semibold">{pendingVideo.name}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">Ready — press send</span>
+          <button type="button" onClick={() => setPendingVideo(null)} aria-label="Remove the attached video" className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:text-foreground">
+            <X className="h-3.5 w-3.5" strokeWidth={2} />
+          </button>
+        </div>
+      )}
+
       <form onSubmit={handleTalkSubmit} className="sticky bottom-3 z-20 mt-5 flex items-center gap-2 rounded-2xl border border-border/80 bg-[#101210]/95 p-2 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.85)] backdrop-blur">
         <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isReadingFile} data-testid="button-talk-attach" aria-label="Attach a file for Lumen to read" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border/90 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">
           <Paperclip className="h-4 w-4" strokeWidth={1.9} />
         </button>
         <input ref={fileInputRef} type="file" accept=".pdf,.txt,.md,.csv,.json,.log,application/pdf,text/plain,text/markdown,text/csv,application/json" onChange={(event) => void handleAttachChange(event)} className="hidden" data-testid="input-talk-file" />
-        <button type="button" onClick={() => imageInputRef.current?.click()} disabled={isPreparingImage} data-testid="button-talk-attach-image" aria-label="Attach a photo for Lumen to read" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border/90 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">
+        <button type="button" onClick={() => imageInputRef.current?.click()} disabled={isPreparingImage} data-testid="button-talk-attach-image" aria-label="Attach a photo or a video for Lumen to read" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border/90 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">
           <ImagePlus className="h-4 w-4" strokeWidth={1.9} />
         </button>
-        <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => void handleImageChange(event)} className="hidden" data-testid="input-talk-image" />
+        <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime" onChange={handleMediaChange} className="hidden" data-testid="input-talk-image" />
         <input
           type="text"
           value={input}
@@ -3695,7 +3791,7 @@ function GeneralChat({
             <Mic className="h-4 w-4" strokeWidth={1.9} />
           </button>
         )}
-        <button type="submit" disabled={isSending || (!input.trim() && !pendingFile && !pendingImage)} data-testid="button-send-talk" aria-label="Send message" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">
+        <button type="submit" disabled={isSending || (!input.trim() && !pendingFile && !pendingImage && !pendingVideo)} data-testid="button-send-talk" aria-label="Send message" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">
           <Send className="h-4 w-4" strokeWidth={1.9} />
         </button>
       </form>

@@ -158,6 +158,7 @@ export interface LumenChatMessage {
   fileName?: string;
   displayText?: string;
   imageData?: string;
+  videoData?: string;
 }
 
 export interface LumenChatInput {
