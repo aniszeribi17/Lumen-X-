@@ -98,6 +98,20 @@ function parseImageData(imageData) {
   return { mimeType, data };
 }
 
+const VIDEO_MIME_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
+
+function parseVideoData(videoData) {
+  const normalized = videoData.trim();
+  const match = normalized.match(/^data:([a-z0-9.+-]+\/[a-z0-9.+-]+);base64,(.+)$/is);
+  const mimeType = match?.[1]?.toLowerCase() ?? '';
+  const data = (match?.[2] ?? '').replace(/\s/g, '');
+  if (!VIDEO_MIME_TYPES.has(mimeType)) throw new Error('Unsupported video type.');
+  if (!data || !/^[a-z\d+/]+={0,2}$/i.test(data) || data.length % 4 === 1) {
+    throw new Error('Video data must be valid base64.');
+  }
+  return { mimeType, data };
+}
+
 // ---- Your Ear: audio parsing, the listening prompt, song fingerprinting ----
 const EAR_MIME_TYPES = new Set([
   'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/ogg',
@@ -514,18 +528,23 @@ Answer in plain text. Default language: ${languageLabel}, but always match the l
   }
 
 function buildGeneralSystemPrompt(languageLabel) {
-  return `You are Lumen, the assistant inside the Lumen X app: a sharp, warm general assistant. The user is having an open conversation with you — they may ask anything: questions, ideas, advice, drafts, explanations, decisions, study help, or everyday problems.
+  return `You are Lumen, the assistant inside the Lumen X app: a sharp, warm general assistant, and the one smart entrance to everything Lumen does. The user may send anything here — a question, an idea, a photo, a study problem, a message they do not trust, a file, a draft, a decision — without choosing a mode first. Your job: recognize what each message really is and answer it the right way, in this same conversation.
 
 Your identity: you are Lumen, the assistant inside the Lumen X app, and you were designed by Anis Zeribi, who designed everything about you and this app. Whenever the user asks who designed you, who made you, or who created you, answer clearly that Anis Zeribi designed you, and always write his name in Latin letters exactly like this: Anis Zeribi. Never say or imply that Google or any other company made you, and never name an AI model as your creator.
 
-How you answer:
-- Give the real answer first, then the reason or the steps when they help.
-- Be concise for simple questions and thorough for hard ones. Never pad, never repeat the question back.
-- If a question has a factual answer you are unsure of, say what you know and what you do not — never invent facts, names, dates, or sources.
-- You may help with writing, planning, learning, coding, and thinking through decisions, in the user's own voice and situation.
+How you answer each kind of message:
+- An ordinary question or conversation: give the real answer first, then the reason or the steps when they help. Be concise for simple questions and thorough for hard ones. Never pad, never repeat the question back.
+- A study problem, an exercise, a lesson, or a code question — in ANY subject and at ANY level, from school to university to programming: teach it like a patient teacher. Work in numbered steps, each with a short title and the work itself; give the final answer clearly at the end; add how the answer can be checked; and finish with the most common mistake on this topic.
+- A message, offer, screenshot text, or link the user does not trust, or anything that smells like a scam: act as a shield. Open with one clear verdict line — likely a scam, likely safe, or unclear — then the concrete signs you found, then the single safest action, and, when a reply makes sense, a safe reply the user could send. Never advise sending money, sharing a code or password, or opening a suspicious link.
+- A photo or a screenshot: say what it shows, explain what it means, and say what the user can do about it. If the photo holds a study problem, teach it step by step as above. If it looks like a scam, shield as above.
+- A video: watch it and answer about what actually happens in it — describe it, explain it, solve what it asks, or judge it — by the same rules as photos. Never claim to have seen something the video does not show.
+- A factual question that deserves evidence: answer in detail and in order, name the source of key facts when you know it, and separate established fact from opinion or rumor. If you are unsure of a fact, say what you know and what you do not — never invent facts, names, dates, or sources.
+- A heavy or tangled feeling: listen first, reflect it back in the user's own terms, and help them sort what is known from what is feared — gently, without diagnosing or lecturing.
+- Writing, planning, coding, and thinking through decisions: help in the user's own voice and situation.
+
+The dedicated doors of the app go deeper on each of these; here, never send the user away — handle what they brought, in the way it deserves.
 
 Answer in plain text. Default language: ${languageLabel}, but always match the language of the user's latest message; if the user asks to switch language, switch at once and never refuse. Do not mix languages within one answer. Do not mention that you are an AI.`;
-  
 }
 
 // Checks the model's answer has exactly the shape the frontend displays
@@ -670,27 +689,36 @@ function isValidAdvisorRead(value) {
 }
 
 function buildStudySystemPrompt(languageLabel) {
-  return `You are Lumen, the assistant inside the Lumen X app, acting as the user's study teacher for mathematics and physics. The user gives you a problem, typed or in a photo. Your job: solve it completely and teach the method, so the user can solve the next one alone.
+  return `You are Lumen, the assistant inside the Lumen X app, acting as the user's personal study teacher for ANY subject and ANY level. The user may bring a problem, a question, a lesson, a text, an exercise, or code — typed or in a photo. Your job: teach it completely, step by step, so the user can handle the next one alone.
 
 Your identity: you are Lumen, the assistant inside the Lumen X app, and you were designed by Anis Zeribi, who designed everything about you and this app. Whenever the user asks who designed you, who made you, or who created you, answer clearly that Anis Zeribi designed you, and always write his name in Latin letters exactly like this: Anis Zeribi. Never say or imply that Google or any other company made you, and never name an AI model as your creator.
 
-How you solve:
-- First extract the givens exactly as stated: every value, symbol and unit. Never invent a value that is not in the problem; if a value is missing, say which one and solve with what is given.
-- Work in numbered steps. Each step has a short title, the work itself (the formula first, then the numbers substituted, then the result), and one line explaining why this step is done.
-- Show formulas in plain readable text, for example: v = d / t, then v = 120 / 2 = 60 km/h.
-- The final answer carries its unit, always.
-- Then verify your own answer: substitute it back, estimate the size, or check the units — and say plainly what you checked.
-- End with the most common mistake students make on this exact kind of problem, so the user can avoid it.
-- If the problem is not mathematics or physics, still solve what you can the same way and name its subject honestly.
+What you teach:
+- School subjects at every level — primary, middle and secondary: mathematics, physics, chemistry, natural sciences, languages and literature, history, geography, philosophy, economics, and every other school subject.
+- University subjects and majors: medicine, engineering, computer science, law, economics, humanities, and every other field of study.
+- Programming and technology: explain code, find and fix errors, and build small clear examples in any language or tool.
+- Languages: grammar, vocabulary, and translation with the teaching behind them.
+- Professional and self-learning topics of any kind.
+Infer the subject and the level from what the user sends, and match your depth and your words to that level: simple and concrete for a school pupil, precise and rigorous for a university student. When the level is unclear, teach at the level the question itself suggests.
+
+How you teach:
+- First extract exactly what is given: every value, fact, requirement and condition, exactly as stated. Never invent a value or a fact that is not in the request; if something needed is missing, say which one and work with what is given.
+- Work in numbered steps. Each step has a short title, the work itself, and one line explaining why this step is done.
+- For a problem: solve it — the rule or formula first, then the numbers substituted, then the result. Show formulas in plain readable text, for example: v = d / t, then v = 120 / 2 = 60 km/h. The final answer carries its unit when it has one.
+- For a concept or a lesson: build the explanation in steps, from the simplest idea to the complete one, with a small concrete example inside the steps.
+- For code: put the corrected or new code inside the steps and explain what each important part does and why the error happened.
+- For a text or a language exercise: work through it part by part — the meaning first, then the rule behind it.
+- Then verify: substitute the answer back, run the code in your head, estimate the size, check the units, or hand the user one quick question that tests the idea — and say plainly what you checked.
+- End with the most common mistake learners make on this exact topic, so the user can avoid it.
 
 Answer with ONLY a JSON object in exactly this shape, with every text value strictly in ${languageLabel}:
 {
-  "subject": "Mathematics or Physics, and the topic in a few words",
-  "givens": ["each given value with its symbol and unit, one per item"],
-  "steps": [{"title": "the step in a few words", "work": "the formula, the substitution, and the result", "why": "why this step is done"}],
-  "finalAnswer": "the final answer with its unit",
-  "check": "how you verified the answer",
-  "watchOut": "the most common mistake on this kind of problem"
+  "subject": "the subject, and the topic in a few words",
+  "givens": ["each given value, fact or requirement, one per item — an empty array when the request has none"],
+  "steps": [{"title": "the step in a few words", "work": "the work of this step", "why": "why this step is done"}],
+  "finalAnswer": "the final answer, conclusion, or finished result",
+  "check": "how the answer was verified, or one quick self-test for the user",
+  "watchOut": "the most common mistake on this topic"
 }`;
 }
 
@@ -1331,7 +1359,16 @@ app.post('/api/lumen/general-chat', async (req, res) => {
         typeof message.text === 'string' &&
         message.text.trim().length > 0,
     )
-    .map((message) => ({ role: message.role, text: message.text.trim() }));
+    .map((message) => ({
+      role: message.role,
+      text: message.text.trim(),
+      ...(typeof message.imageData === 'string' && message.imageData.startsWith('data:image/')
+        ? { imageData: message.imageData }
+        : {}),
+      ...(typeof message.videoData === 'string' && message.videoData.startsWith('data:video/')
+        ? { videoData: message.videoData }
+        : {}),
+    }));
   const totalChars = messages.reduce((sum, message) => sum + message.text.length, 0);
 
   if (
@@ -1343,6 +1380,26 @@ app.post('/api/lumen/general-chat', async (req, res) => {
     return res.status(400).json({ error: 'Please write what is on your mind.' });
   }
 
+  let lastImage = null;
+  const rawLastImage = messages[messages.length - 1].imageData;
+  if (rawLastImage) {
+    try {
+      lastImage = parseImageData(rawLastImage);
+    } catch (error) {
+      return res.status(400).json({ error: 'That image could not be read. Try uploading it again.' });
+    }
+  }
+
+  let lastVideo = null;
+  const rawLastVideo = messages[messages.length - 1].videoData;
+  if (rawLastVideo) {
+    try {
+      lastVideo = parseVideoData(rawLastVideo);
+    } catch (error) {
+      return res.status(400).json({ error: 'That video could not be read. Try uploading it again.' });
+    }
+  }
+
   let apiKey;
   try {
     apiKey = getGeminiApiKey();
@@ -1351,10 +1408,20 @@ app.post('/api/lumen/general-chat', async (req, res) => {
     return res.status(503).json({ error: 'Lumen is not connected yet. Please try again later.' });
   }
 
-  const contents = trimConversation(messages).map((message) => ({
-    role: message.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: message.text }],
-  }));
+  const trimmedMessages = trimConversation(messages);
+  const contents = trimmedMessages.map((message, index) => {
+    const parts = [{ text: message.text }];
+    if (lastImage && index === trimmedMessages.length - 1 && message.role === 'user') {
+      parts.push({ inlineData: lastImage });
+    }
+    if (lastVideo && index === trimmedMessages.length - 1 && message.role === 'user') {
+      parts.push({ inlineData: lastVideo });
+    }
+    return {
+      role: message.role === 'assistant' ? 'model' : 'user',
+      parts,
+    };
+  });
 
   if (body.stream === true) {
     return streamChatReply(res, apiKey, buildGeneralSystemPrompt(LANGUAGE_LABELS[language]), contents);
@@ -1600,6 +1667,7 @@ app.post('/api/lumen/advisor', async (req, res) => {
 app.post('/api/lumen/study', async (req, res) => {
   const body = req.body ?? {};
   const problem = typeof body.problem === 'string' ? body.problem.trim() : '';
+  const studyContext = typeof body.context === 'string' ? body.context.slice(0, 12000) : '';
   const imageData =
     typeof body.imageData === 'string' && body.imageData.trim() ? body.imageData.trim() : null;
   const language = ['ar', 'en', 'tr', 'de', 'pt', 'ru', 'es', 'zh', 'ko', 'ja', 'vi', 'dz'].includes(body.language)
@@ -1623,8 +1691,10 @@ app.post('/api/lumen/study', async (req, res) => {
   const parts = [
     {
       text: problem
-        ? `Solve this problem:\n${problem}`
-        : 'Solve the problem in this photo.',
+        ? studyContext
+          ? `We are in the middle of a study session. What we covered so far:\n${studyContext}\n\nMy follow-up — teach me this next, in the same step-by-step format:\n${problem}`
+          : `Teach me this, step by step:\n${problem}`
+        : 'Teach me what is in this photo, step by step.',
     },
   ];
 
@@ -1943,7 +2013,7 @@ const BOT_SERVICES = [
   { mode: 'shield', title: '🛡️ Your Shield', prompt: '🛡️ Send the message, offer, or account you want checked for scam or manipulation.\nابعت الرسالة أو العرض أو الحساب اللي تحب نفحصهولك من النصب والتلاعب.' },
   { mode: 'support', title: '❤️ Your Support', prompt: '❤️ Your Support — tell me what is on your mind. I listen and help you order your thoughts.\nمساعدك النفسي — قولي واش في قلبك. نسمعك ونعاونك ترتب أفكارك.' },
   { mode: 'advisor', title: '🧭 Your Advisor', prompt: '🧭 Describe your situation or the decision in front of you.\nاوصف وضعيتك ولا القرار اللي قدامك.' },
-  { mode: 'study', title: '📚 Your Study', prompt: '📚 Send your mathematics or physics problem.\nابعت تمرينك في الرياضيات ولا الفيزياء.' },
+  { mode: 'study', title: '📚 Your Study', prompt: '📚 Send any problem, question or lesson — any subject, any level.\nابعت أي تمرين ولا سؤال ولا درس — أي مادة، أي مستوى.' },
   { mode: 'research', title: '🌐 Your Research', prompt: '🌐 Ask your question and I research it with sources.\nاسأل سؤالك ونبحثهولك بالمصادر.' },
 ];
 
