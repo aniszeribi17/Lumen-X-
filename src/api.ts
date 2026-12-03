@@ -86,6 +86,71 @@ export async function analyzeInput(input: LumenAnalysisInput): Promise<LumenAnal
 
   return (await response.json()) as LumenAnalysis;
 }
+export interface LumenEarSong {
+  title: string;
+  artist: string;
+  album: string;
+  releaseDate: string;
+  label: string;
+  link: string;
+  timecode: string;
+}
+
+export interface LumenEarMusicGuess {
+  title: string;
+  artist: string;
+  confidence: string;
+}
+
+export interface LumenEarVoiceGuess {
+  who: string;
+  work: string;
+  confidence: string;
+}
+
+export interface LumenEarAnalysis {
+  kind: string;
+  headline: string;
+  description: string;
+  transcript: string;
+  spokenLanguage: string;
+  tone: string[];
+  energy: string;
+  musicGuess: LumenEarMusicGuess | null;
+  voiceGuess: LumenEarVoiceGuess | null;
+}
+
+export interface LumenEarResult {
+  musicIdEnabled: boolean;
+  song: LumenEarSong | null;
+  analysis: LumenEarAnalysis;
+}
+
+export interface LumenEarInput {
+  audioData: string;
+  language: LumenLanguage;
+}
+
+/** Your Ear: fingerprint music identification plus a full listening analysis. */
+export async function analyzeEar(input: LumenEarInput): Promise<LumenEarResult> {
+  const response = await fetchWithRetry('/api/lumen/ear', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error || 'Lumen could not listen to that. Check your connection and try again.');
+  }
+
+  const body = (await response.json()) as LumenEarResult;
+  if (!body || !body.analysis || typeof body.analysis.headline !== 'string') {
+    throw new Error('Lumen could not listen to that yet.');
+  }
+  return body;
+}
+
 export interface LumenChatMessage {
   role: 'user' | 'assistant';
   text: string;

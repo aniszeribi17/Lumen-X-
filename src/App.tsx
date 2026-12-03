@@ -21,6 +21,7 @@ import {
   Languages,
   Lightbulb,
     Mic,
+    Ear,
   MessageSquareText,
   MoreHorizontal,
   Paperclip,
@@ -41,10 +42,10 @@ import {
     ScrollText,
 } from 'lucide-react';
 import { analyzeInput, chatFollowUp, adviseMe, solveStudy, researchTopic,
-         analyzeImage, checkShield, generalChat, generalChatStream, chatFollowUpStream
+         analyzeImage, checkShield, generalChat, generalChatStream, chatFollowUpStream, analyzeEar
        , supportChat, supportChatStream, type
 
-        LumenAnalysis, type LumenChatMessage, type LumenImageRead, type LumenAdvisorRead, type LumenStudyRead, type LumenResearchResult,
+        LumenAnalysis, type LumenChatMessage, type LumenImageRead, type LumenAdvisorRead, type LumenStudyRead, type LumenResearchResult, type LumenEarResult,
         type LumenLanguage, type LumenShieldRead
 
         , type LumenMode } from './api';
@@ -195,6 +196,12 @@ function Home() {
   const [researchQuestion, setResearchQuestion] = useState('');
   const [researchResult, setResearchResult] = useState<LumenResearchResult | null>(null);
   const [researchError, setResearchError] = useState('');
+    const [earOpen, setEarOpen] = useState(false);
+  const [earAudioData, setEarAudioData] = useState<string | null>(null);
+  const [earFileName, setEarFileName] = useState('');
+  const [earResult, setEarResult] = useState<LumenEarResult | null>(null);
+  const [earError, setEarError] = useState('');
+  const [isEarAnalyzing, setIsEarAnalyzing] = useState(false);
   const [isResearching, setIsResearching] = useState(false);
     const [panelOpen, setPanelOpen] = useState(false);
   const [panelView, setPanelView] = useState<'menu' | 'projects' | 'settings'>('menu');
@@ -442,7 +449,7 @@ function Home() {
     setView('result');
     setErrorMessage('');
     setReadOpen(true);
-    setTalkOpen(false);
+    setTalkOpen(false); setEarOpen(false);
     setSupportOpen(false);
     setImageDoorOpen(false);
     setShieldOpen(false);
@@ -812,6 +819,52 @@ function Home() {
     }
   };
   
+  const openEar = () => {
+    setEarOpen(true);
+    setTalkOpen(false);
+    setReadOpen(false);
+    setOptionsOpen(false);
+    setSupportOpen(false);
+    setImageDoorOpen(false);
+    setShieldOpen(false);
+    setAdvisorOpen(false);
+    setStudyOpen(false);
+    setResearchOpen(false);
+  };
+
+  const handleEarFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > 7 * 1024 * 1024) {
+      setEarError('That file is too large — 7 MB maximum. Send a shorter clip.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setEarAudioData(typeof reader.result === 'string' ? reader.result : null);
+      setEarFileName(file.name);
+      setEarResult(null);
+      setEarError('');
+    };
+    reader.onerror = () => setEarError('That file could not be read.');
+    reader.readAsDataURL(file);
+  };
+
+  const sendEar = async () => {
+    if (!earAudioData || isEarAnalyzing) return;
+    setIsEarAnalyzing(true);
+    setEarError('');
+    try {
+      const result = await analyzeEar({ audioData: earAudioData, language });
+      setEarResult(result);
+    } catch (error) {
+      setEarError(error instanceof Error && error.message ? error.message : 'Lumen could not listen to that. Check your connection and try again.');
+    } finally {
+      setIsEarAnalyzing(false);
+    }
+  };
+
   const handleStudyFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -903,6 +956,7 @@ function Home() {
     setShieldOpen(false);
     setAdvisorOpen(false);
     setResearchOpen(false);
+    setEarOpen(false);
     setTalkOpen(door === 'chat');
     setStudyOpen(door === 'study');
   };
@@ -931,6 +985,7 @@ function Home() {
     setCopied(false);
     setReadOpen(false);
     setTalkOpen(true);
+    setEarOpen(false);
     setSupportOpen(false);
     setImageDoorOpen(false);
     setShieldOpen(false);
@@ -1229,7 +1284,7 @@ function Home() {
 
             <div className="appear appear-delay-2 w-full">
                   {(readOpen || supportOpen || imageDoorOpen || shieldOpen || advisorOpen || studyOpen || researchOpen) && (
-                    <button type="button" onClick={() => { setReadOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); setTalkOpen(true); }} data-testid="button-back-to-chat" className="mb-4 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+                    <button type="button" onClick={() => { setReadOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); setTalkOpen(true); setEarOpen(false); }} data-testid="button-back-to-chat" className="mb-4 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
                       <ChevronLeft className="h-4 w-4" strokeWidth={1.7} />
                       Your Chat
                     </button>
@@ -1360,31 +1415,35 @@ function Home() {
                               </button>
                               {optionsOpen && (
                                 <div className="mt-1 space-y-0.5">
-                                  <button type="button" onClick={() => { setReadOpen(true); setTalkOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-read" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setReadOpen(true); setTalkOpen(false); setEarOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-read" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Eye className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     Your Read
                                   </button>
-                                  <button type="button" onClick={() => { setImageDoorOpen(true); setTalkOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-image" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setImageDoorOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-image" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <ScanEye className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     Your Image
                                   </button>
-                                  <button type="button" onClick={() => { setShieldOpen(true); setTalkOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-shield" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setShieldOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-shield" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <ShieldAlert className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     Your Shield
                                   </button>
-                                  <button type="button" onClick={() => { setAdvisorOpen(true); setTalkOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-advisor" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setAdvisorOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-advisor" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Compass className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     Your Advisor
                                   </button>
-                                  <button type="button" onClick={() => { setStudyOpen(true); setTalkOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setResearchOpen(false); }} data-testid="button-option-study" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setStudyOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setResearchOpen(false); }} data-testid="button-option-study" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <GraduationCap className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     Your Study
                                   </button>
-                                  <button type="button" onClick={() => { setResearchOpen(true); setTalkOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); }} data-testid="button-option-research" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setResearchOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); }} data-testid="button-option-research" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Search className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     Your Research
                                   </button>
-                                  <button type="button" onClick={() => { setSupportOpen(true); setTalkOpen(false); setReadOpen(false); setOptionsOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-support" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={openEar} data-testid="button-option-ear" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                    <Ear className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
+                                    Your Ear
+                                  </button>
+                                  <button type="button" onClick={() => { setSupportOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-support" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Heart className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     Support
                                   </button>
@@ -1473,6 +1532,20 @@ function Home() {
                           onProblemChange={setStudyProblem}
                           onFileChange={handleStudyFileChange}
                           onAnalyze={() => void sendStudy()}
+                          language={language}
+                        />
+                      </div>
+                    )}
+                                  {earOpen && (
+                      <div className="mb-3">
+                        <EarDoor
+                          audioData={earAudioData}
+                          fileName={earFileName}
+                          result={earResult}
+                          error={earError}
+                          isAnalyzing={isEarAnalyzing}
+                          onFileChange={handleEarFileChange}
+                          onAnalyze={() => void sendEar()}
                           language={language}
                         />
                       </div>
@@ -2216,6 +2289,247 @@ function ResearchDoor({
   );
 }
 
+
+// ---- Your Ear: the result as a branded image card (official logo) ----
+async function shareEarCard(result: LumenEarResult): Promise<void> {
+  const W = 1080;
+  const H = 1350;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.fillStyle = '#070907';
+  ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(W / 2, 300, 40, W / 2, 300, 680);
+  glow.addColorStop(0, 'rgba(52,211,153,0.20)');
+  glow.addColorStop(1, 'rgba(52,211,153,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+  const cx = W / 2;
+  let logo: HTMLImageElement | null = null;
+  try {
+    logo = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('logo failed'));
+      img.src = '/lumen-logo.png';
+    });
+  } catch {
+    logo = null;
+  }
+  if (logo) {
+    ctx.drawImage(logo, cx - 150, 70, 300, 300);
+  } else {
+    const cy = 220;
+    const s = 72;
+    const grad = ctx.createLinearGradient(cx - s, cy - s, cx + s, cy + s);
+    grad.addColorStop(0, '#6ee7b7');
+    grad.addColorStop(1, '#a3e635');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 38;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - s, cy - s);
+    ctx.lineTo(cx + s, cy + s);
+    ctx.moveTo(cx + s, cy - s);
+    ctx.lineTo(cx - s, cy + s);
+    ctx.stroke();
+  }
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f4f7f2';
+  ctx.font = '700 62px system-ui, sans-serif';
+  ctx.fillText('L U M E N   X', cx, 462);
+  ctx.fillStyle = '#6ee7b7';
+  ctx.font = '600 34px system-ui, sans-serif';
+  ctx.fillText('Your Ear', cx, 516);
+  ctx.fillStyle = 'rgba(163,230,53,0.5)';
+  ctx.fillRect(cx - 60, 552, 120, 3);
+  ctx.textAlign = 'left';
+  const song = result.song;
+  const analysis = result.analysis;
+  if (song) {
+    ctx.fillStyle = 'rgba(244,247,242,0.55)';
+    ctx.font = '600 26px system-ui, sans-serif';
+    ctx.fillText('IDENTIFIED BY SOUND FINGERPRINT', 84, 640);
+    ctx.fillStyle = '#f4f7f2';
+    ctx.font = '700 56px system-ui, sans-serif';
+    wrapCardText(ctx, song.title, 84, 716, W - 168, 68, 2);
+    ctx.fillStyle = '#e8ede6';
+    ctx.font = '400 42px system-ui, sans-serif';
+    ctx.fillText(song.artist, 84, 872);
+    const meta = [song.album, song.releaseDate ? song.releaseDate.slice(0, 4) : ''].filter(Boolean).join(' • ');
+    if (meta) {
+      ctx.fillStyle = 'rgba(244,247,242,0.6)';
+      ctx.font = '400 32px system-ui, sans-serif';
+      ctx.fillText(meta, 84, 928);
+    }
+    if (analysis.tone.length > 0) {
+      ctx.fillStyle = 'rgba(244,247,242,0.75)';
+      ctx.font = '400 34px system-ui, sans-serif';
+      ctx.fillText('Tone: ' + analysis.tone.join(' • '), 84, 1010);
+    }
+  } else {
+    ctx.fillStyle = '#e8ede6';
+    ctx.font = '600 46px system-ui, sans-serif';
+    wrapCardText(ctx, analysis.headline, 84, 668, W - 168, 62, 4);
+    if (analysis.tone.length > 0) {
+      ctx.fillStyle = 'rgba(244,247,242,0.75)';
+      ctx.font = '400 34px system-ui, sans-serif';
+      ctx.fillText('Tone: ' + analysis.tone.join(' • '), 84, 980);
+    }
+    ctx.fillStyle = 'rgba(244,247,242,0.75)';
+    ctx.font = '400 34px system-ui, sans-serif';
+    ctx.fillText('Energy: ' + analysis.energy, 84, 1032);
+  }
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(244,247,242,0.62)';
+  ctx.font = '500 29px system-ui, sans-serif';
+  ctx.fillText('lumen-x.onrender.com', cx, H - 106);
+  ctx.fillStyle = 'rgba(244,247,242,0.38)';
+  ctx.font = '400 25px system-ui, sans-serif';
+  ctx.fillText('Designed by Anis Zeribi', cx, H - 60);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) return;
+  const file = new File([blob], 'lumen-x-ear-result.png', { type: 'image/png' });
+  const nav = navigator as Navigator & { canShare?: (data: { files: File[] }) => boolean; share?: (data: { files: File[] }) => Promise<void> };
+  if (nav.canShare && nav.share && nav.canShare({ files: [file] })) {
+    try {
+      await nav.share({ files: [file] });
+      return;
+    } catch {
+      /* user closed the share sheet — fall through to download */
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = 'lumen-x-ear-result.png';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function EarDoor({
+  audioData,
+  fileName,
+  result,
+  error,
+  isAnalyzing,
+  onFileChange,
+  onAnalyze,
+  language,
+}: {
+  audioData: string | null;
+  fileName: string;
+  result: LumenEarResult | null;
+  error: string;
+  isAnalyzing: boolean;
+  onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onAnalyze: () => void;
+  language: LumenLanguage;
+}) {
+  const earFileRef = useRef<HTMLInputElement>(null);
+  const isVideo = typeof audioData === 'string' && audioData.startsWith('data:video');
+  const analysis = result?.analysis;
+
+  return (
+    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={(language === 'ar' || language === 'dz') ? 'rtl' : 'ltr'} data-testid="container-ear-door">
+      <div className="flex items-center gap-2 text-accent">
+        <Ear className="h-4 w-4" strokeWidth={1.7} />
+        <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your ear</h2>
+      </div>
+      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">Send a song, a melody or a voice — an audio file or a short video clip. Lumen identifies music by its sound fingerprint when it can, and reads the tone, the energy and the words in any voice.</p>
+
+      <input ref={earFileRef} type="file" accept="audio/*,video/*" onChange={onFileChange} className="hidden" data-testid="input-ear-file" />
+      <button type="button" onClick={() => earFileRef.current?.click()} data-testid="button-ear-choose" className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+        <Paperclip className="h-4 w-4 text-accent" strokeWidth={1.7} />
+        {fileName ? fileName : 'Attach an audio or video file'}
+      </button>
+
+      {audioData && !isVideo && (
+        <audio controls src={audioData} className="mt-4 w-full" data-testid="audio-ear-preview" />
+      )}
+      {audioData && isVideo && (
+        <video controls src={audioData} className="mt-4 max-h-64 w-full rounded-xl border border-border/70" data-testid="video-ear-preview" />
+      )}
+
+      <button type="button" onClick={onAnalyze} disabled={!audioData || isAnalyzing} data-testid="button-ear-analyze" className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-xs font-bold uppercase tracking-[.04em] text-primary-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">
+        {isAnalyzing ? 'Listening…' : 'Listen and analyze'}
+      </button>
+
+      {error && (
+        <p className="mt-4 text-sm leading-6 text-destructive" role="alert" data-testid="status-ear-error">{error}</p>
+      )}
+
+      {result?.song && (
+        <div className="mt-5 rounded-xl border border-primary/40 bg-primary/[.07] px-4 py-3.5" data-testid="ear-song">
+          <span className="font-mono-label text-[8px] uppercase tracking-[.16em] text-muted-foreground">Identified by sound fingerprint</span>
+          <p className="mt-1.5 text-base font-bold leading-6 text-foreground" dir="auto">{result.song.title}</p>
+          <p className="text-sm leading-6 text-foreground" dir="auto">{result.song.artist}</p>
+          {(result.song.album || result.song.releaseDate) && (
+            <p className="text-sm leading-6 text-muted-foreground" dir="auto">{[result.song.album, result.song.releaseDate ? result.song.releaseDate.slice(0, 4) : ''].filter(Boolean).join(' • ')}</p>
+          )}
+          {result.song.timecode && (
+            <p className="text-xs leading-5 text-muted-foreground">Heard at {result.song.timecode} in your clip</p>
+          )}
+          {result.song.link && (
+            <a href={result.song.link} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-semibold text-primary underline underline-offset-4">Listen to the song</a>
+          )}
+        </div>
+      )}
+
+      {analysis && (
+        <div className="mt-5" data-testid="ear-analysis">
+          <p className="text-sm font-semibold leading-6 text-foreground" dir="auto">{analysis.headline}</p>
+          <p className="mt-1.5 text-sm leading-6 text-muted-foreground" dir="auto">{analysis.description}</p>
+
+          {(analysis.tone.length > 0 || analysis.energy) && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {analysis.tone.map((toneWord) => (
+                <span key={toneWord} className="rounded-full border border-primary/30 bg-primary/[.08] px-2.5 py-1 text-[11px] font-semibold text-foreground" dir="auto">{toneWord}</span>
+              ))}
+              <span className="rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">Energy: {analysis.energy}</span>
+            </div>
+          )}
+
+          {analysis.transcript && (
+            <div className="mt-4">
+              <span className="font-mono-label text-[8px] uppercase tracking-[.16em] text-muted-foreground">What was said{analysis.spokenLanguage ? ' • ' + analysis.spokenLanguage : ''}</span>
+              <p className="mt-1.5 whitespace-pre-wrap text-sm leading-6 text-foreground" dir="auto">{analysis.transcript}</p>
+            </div>
+          )}
+
+          {!result.song && analysis.musicGuess && (
+            <div className="mt-4 rounded-xl border border-border/70 bg-background/35 px-4 py-3">
+              <span className="font-mono-label text-[8px] uppercase tracking-[.16em] text-muted-foreground">Song — best estimate, not verified</span>
+              <p className="mt-1.5 text-sm font-semibold leading-6 text-foreground" dir="auto">{analysis.musicGuess.title} — {analysis.musicGuess.artist}</p>
+              <p className="text-xs leading-5 text-muted-foreground">Confidence: {analysis.musicGuess.confidence}</p>
+            </div>
+          )}
+
+          {analysis.voiceGuess && (
+            <div className="mt-4 rounded-xl border border-border/70 bg-background/35 px-4 py-3">
+              <span className="font-mono-label text-[8px] uppercase tracking-[.16em] text-muted-foreground">Voice — best estimate, not verified</span>
+              <p className="mt-1.5 text-sm font-semibold leading-6 text-foreground" dir="auto">{analysis.voiceGuess.who}{analysis.voiceGuess.work ? ' — ' + analysis.voiceGuess.work : ''}</p>
+              <p className="text-xs leading-5 text-muted-foreground">Confidence: {analysis.voiceGuess.confidence}</p>
+            </div>
+          )}
+
+          {!result.musicIdEnabled && (
+            <p className="mt-3 text-xs leading-5 text-muted-foreground">Music fingerprint is not switched on yet — song names above are estimates only.</p>
+          )}
+
+          <button type="button" onClick={() => void shareEarCard(result)} data-testid="button-ear-card" className="mt-4 inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-[11px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Share2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+            Save the result as an image
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
 
 function AdvisorDoor({
   situation,
