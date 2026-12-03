@@ -187,7 +187,7 @@ function Home() {
 
   useEffect(() => {
     try {
-      const trimmed = talkMessages.slice(-60).map((m) => ({ ...m, audioUrl: undefined }));
+      const trimmed = talkMessages.slice(-60).map((m) => ({ ...m, audioUrl: undefined, imageData: undefined }));
       window.localStorage.setItem('lumenx_talk_history_v1', JSON.stringify(trimmed));
     } catch {
       /* storage unavailable — history simply will not persist */
@@ -218,7 +218,7 @@ function Home() {
   const [studyProblem, setStudyProblem] = useState('');
   const [studyImageData, setStudyImageData] = useState<string | null>(null);
   const [studyImageName, setStudyImageName] = useState('');
-  const [studyResult, setStudyResult] = useState<LumenStudyRead | null>(null);
+  const [studyTurns, setStudyTurns] = useState<{ question: string; result: LumenStudyRead }[]>([]);
   const [studyError, setStudyError] = useState('');
   const [isSolving, setIsSolving] = useState(false);
   const [isStudyImageProcessing, setIsStudyImageProcessing] = useState(false);
@@ -765,6 +765,45 @@ function Home() {
     }
   };
 
+  const sendTalkImage = async (typedText: string, imageData: string) => {
+    if (isTalking) return;
+    const nextMessages: LumenChatMessage[] = [
+      ...talkMessages,
+      { role: 'user', text: typedText || 'What is in this photo? Read it and tell me what matters.', imageData },
+    ];
+    setTalkMessages(nextMessages);
+    setTalkInput('');
+    setTalkError('');
+    setIsTalking(true);
+    const talkRequestId = ++talkRequestIdRef.current;
+    let streamed = '';
+    try {
+      const reply = await generalChatStream({ messages: nextMessages, language }, (chunk) => {
+        if (talkRequestId !== talkRequestIdRef.current) return;
+        streamed += chunk;
+        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed }]);
+      });
+      if (talkRequestId !== talkRequestIdRef.current) return;
+      setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+    } catch (error) {
+      if (talkRequestId !== talkRequestIdRef.current) return;
+      if (!streamed) {
+        try {
+          const reply = await generalChat({ messages: nextMessages, language });
+          if (talkRequestId !== talkRequestIdRef.current) return;
+          setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+        } catch (fallbackError) {
+          if (talkRequestId !== talkRequestIdRef.current) return;
+          setTalkError(fallbackError instanceof Error && fallbackError.message ? fallbackError.message : 'Lumen could not answer that. Check your connection and try again.');
+        }
+      } else {
+        setTalkError(error instanceof Error && error.message ? error.message : 'Lumen could not answer that. Check your connection and try again.');
+      }
+    } finally {
+      if (talkRequestId === talkRequestIdRef.current) setIsTalking(false);
+    }
+  };
+
   const handleDoorFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -907,7 +946,7 @@ function Home() {
       const prepared = await prepareImageForAnalysis(file);
       setStudyImageData(prepared);
       setStudyImageName(file.name);
-      setStudyResult(null);
+      setStudyTurns([]);
       setStudyError('');
     } catch {
       setStudyError('That image could not be prepared. Try a JPG, PNG, or WEBP under 10 MB.');
@@ -922,9 +961,27 @@ function Home() {
     setStudyError('');
     try {
       const result = await solveStudy({ problem: studyProblem.trim(), imageData: studyImageData, language });
-      setStudyResult(result);
+      setStudyTurns([{ question: studyProblem.trim() || 'A photographed problem', result }]);
     } catch (error) {
       setStudyError(error instanceof Error && error.message ? error.message : 'Lumen could not solve that. Check your connection and try again.');
+    } finally {
+      setIsSolving(false);
+    }
+  };
+
+  const sendStudyFollowUp = async (text: string) => {
+    if (!text.trim() || isSolving || studyTurns.length === 0) return;
+    setIsSolving(true);
+    setStudyError('');
+    try {
+      const context = studyTurns
+        .map((turn, index) => `Turn ${index + 1} — the student asked: ${turn.question}\nYou taught: subject "${turn.result.subject}"; steps: ${turn.result.steps.map((step) => step.title).join(' -> ')}; final answer: ${turn.result.finalAnswer}`)
+        .join('\n\n')
+        .slice(0, 9000);
+      const result = await solveStudy({ problem: text.trim(), context, language });
+      setStudyTurns((turns) => [...turns, { question: text.trim(), result }]);
+    } catch (error) {
+      setStudyError(error instanceof Error && error.message ? error.message : 'Lumen could not continue that. Check your connection and try again.');
     } finally {
       setIsSolving(false);
     }
@@ -1546,6 +1603,7 @@ function Home() {
                     onSend={() => void sendTalk()}
                     onSendVoice={(text, audioUrl) => void sendTalkVoice(text, audioUrl)}
                     onSendFile={(text, name, content) => void sendTalkFile(text, name, content)}
+                    onSendImage={(text, data) => void sendTalkImage(text, data)}
                     onClearHistory={clearTalkHistory}
                     isSending={isTalking}
                     error={talkError}
@@ -1611,7 +1669,8 @@ function Home() {
                           problem={studyProblem}
                           imageData={studyImageData}
                           imageName={studyImageName}
-                          result={studyResult}
+                          turns={studyTurns}
+                          onFollowUp={(text) => void sendStudyFollowUp(text)}
                           error={studyError}
                           isSolving={isSolving}
                           isProcessing={isStudyImageProcessing}
@@ -2178,7 +2237,8 @@ function StudyDoor({
   problem,
   imageData,
   imageName,
-  result,
+  turns,
+  onFollowUp,
   error,
   isSolving,
   isProcessing,
@@ -2190,7 +2250,8 @@ function StudyDoor({
   problem: string;
   imageData: string | null;
   imageName: string;
-  result: LumenStudyRead | null;
+  turns: { question: string; result: LumenStudyRead }[];
+  onFollowUp: (text: string) => void;
   error: string;
   isSolving: boolean;
   isProcessing: boolean;
@@ -2200,6 +2261,7 @@ function StudyDoor({
   language: LumenLanguage;
 }) {
   const studyFileRef = useRef<HTMLInputElement>(null);
+  const [followUp, setFollowUp] = useState('');
 
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={(language === 'ar' || language === 'dz') ? 'rtl' : 'ltr'} data-testid="container-study-door">
@@ -2207,13 +2269,13 @@ function StudyDoor({
         <GraduationCap className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your study</h2>
       </div>
-      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">Write a mathematics or physics problem, or photograph it. I solve it step by step — formula, substitution, result — then verify my own answer.</p>
+      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">Write any problem, question or lesson — or photograph it. Any subject, any level: school, university, programming, languages. I teach it step by step, then verify the answer.</p>
 
       <textarea
         value={problem}
         onChange={(event) => onProblemChange(event.target.value)}
         data-testid="input-study-problem" dir="ltr"
-        placeholder="Write your problem here..."
+        placeholder="Write your problem, question, or lesson here..."
         maxLength={20000}
         rows={4}
         className="mt-5 w-full resize-y rounded-lg border border-border/90 bg-background/40 px-3.5 py-3 text-sm leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50"
@@ -2222,7 +2284,7 @@ function StudyDoor({
       <input ref={studyFileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={onFileChange} className="hidden" data-testid="input-study-image-file" />
       <button type="button" onClick={() => studyFileRef.current?.click()} disabled={isProcessing} data-testid="button-study-choose-image" className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-secondary disabled:cursor-wait disabled:opacity-60">
         <ImagePlus className="h-4 w-4 text-accent" strokeWidth={1.7} />
-        {isProcessing ? 'Preparing...' : imageName ? imageName : 'Attach a photo of the problem (optional)'}
+        {isProcessing ? 'Preparing...' : imageName ? imageName : 'Attach a photo (optional)'}
       </button>
 
       {imageData && (
@@ -2233,12 +2295,12 @@ function StudyDoor({
         {isSolving ? (
           <>
             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
-            Solving
+            Teaching
           </>
         ) : (
           <>
             <GraduationCap className="h-4 w-4" strokeWidth={1.9} />
-            Solve it
+            Teach me
           </>
         )}
       </button>
@@ -2247,15 +2309,20 @@ function StudyDoor({
         <p className="mt-4 text-sm leading-6 text-destructive" role="alert" data-testid="status-study-error">{error}</p>
       )}
 
-      {result && (
-        <div className="mt-5 space-y-3" data-testid="container-study-result">
+      {turns.map((turn, turnIndex) => {
+        const result = turn.result;
+        return (
+        <div key={turnIndex} className="mt-5 space-y-3" data-testid="container-study-result">
+          {turnIndex > 0 && (
+            <p className="text-sm font-medium leading-6 text-foreground" dir="auto">{turn.question}</p>
+          )}
           <div>
             <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">Subject</h3>
             <p className="mt-1.5 text-sm font-medium leading-6 text-foreground" dir="auto">{result.subject}</p>
           </div>
           {result.givens.length > 0 && (
             <div>
-              <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">The givens</h3>
+              <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">Key points</h3>
               <ul className="mt-1.5 space-y-1.5">
                 {result.givens.map((given, index) => (
                   <li key={index} className="text-sm leading-6 text-muted-foreground" dir="auto">• {given}</li>
@@ -2291,6 +2358,25 @@ function StudyDoor({
               <p className="mt-1.5 text-sm leading-6 text-muted-foreground" dir="auto">{result.watchOut}</p>
             </div>
           )}
+        </div>
+        );
+      })}
+
+      {turns.length > 0 && (
+        <div className="mt-5 border-t border-border/70 pt-4">
+          <textarea
+            value={followUp}
+            onChange={(event) => setFollowUp(event.target.value)}
+            data-testid="input-study-followup" dir="auto"
+            placeholder="Ask a follow-up about this lesson..."
+            maxLength={20000}
+            rows={2}
+            className="w-full resize-y rounded-lg border border-border/90 bg-background/40 px-3.5 py-3 text-sm leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50"
+          />
+          <button type="button" onClick={() => { if (followUp.trim()) { onFollowUp(followUp.trim()); setFollowUp(''); } }} disabled={!followUp.trim() || isSolving || isProcessing} data-testid="button-study-followup" className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-primary/40 px-4 text-xs font-bold uppercase tracking-[.04em] text-foreground transition-all duration-200 hover:bg-primary/10 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50">
+            <GraduationCap className="h-4 w-4" strokeWidth={1.9} />
+            {isSolving ? 'Teaching' : 'Continue this lesson'}
+          </button>
         </div>
       )}
     </article>
@@ -3244,6 +3330,7 @@ function GeneralChat({
   onSend,
   onSendVoice,
   onSendFile,
+  onSendImage,
   onClearHistory,
   isSending,
   error,
@@ -3255,6 +3342,7 @@ function GeneralChat({
   onSend: () => void;
   onSendVoice: (text: string, audioUrl: string) => void;
   onSendFile: (text: string, fileName: string, fileText: string) => void;
+  onSendImage: (text: string, imageData: string) => void;
   onClearHistory: () => void;
   isSending: boolean;
   error: string;
@@ -3265,6 +3353,11 @@ function GeneralChat({
     if (pendingFile) {
       onSendFile(input.trim(), pendingFile.name, pendingFile.text);
       setPendingFile(null);
+      return;
+    }
+    if (pendingImage) {
+      onSendImage(input.trim(), pendingImage.data);
+      setPendingImage(null);
       return;
     }
     onSend();
@@ -3285,6 +3378,29 @@ function GeneralChat({
   const [isReadingFile, setIsReadingFile] = useState(false);
   const [fileError, setFileError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingImage, setPendingImage] = useState<{ name: string; data: string } | null>(null);
+  const [isPreparingImage, setIsPreparingImage] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleImageChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setFileError('That file is not an image. Try a PNG, JPG, or WEBP.');
+      return;
+    }
+    setIsPreparingImage(true);
+    setFileError('');
+    try {
+      const prepared = await prepareImageForAnalysis(file);
+      setPendingImage({ name: file.name, data: prepared });
+    } catch {
+      setFileError('That image could not be prepared. Try a JPG, PNG, or WEBP under 10 MB.');
+    } finally {
+      setIsPreparingImage(false);
+    }
+  };
 
   const handleAttachChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -3429,7 +3545,7 @@ function GeneralChat({
         <MessageSquareText className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your chat</h2>
       </div>
-      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">Ask me anything — a question, an idea, a draft, a decision. I answer here, in your language.</p>
+      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">Send anything — a question, a photo, a problem, a message you do not trust, a file. I work out what it is and answer the right way, here, in your language.</p>
 
       {messages.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-2">
@@ -3477,6 +3593,9 @@ function GeneralChat({
               </span>
               {message.audioUrl && (
                 <audio controls src={message.audioUrl} className="mb-2 w-full" data-testid={`audio-talk-message-${index}`} />
+              )}
+              {message.imageData && (
+                <img src={message.imageData} alt="The photo you shared" className="mb-2 max-h-56 w-full rounded-lg border border-border/60 object-contain" data-testid={`img-talk-message-${index}`} />
               )}
               {message.fileName && (
                 <span className="mb-2 flex items-center gap-2 rounded-lg border border-border/80 bg-background/40 px-2.5 py-2 text-xs font-semibold text-foreground">
@@ -3538,11 +3657,30 @@ function GeneralChat({
         </div>
       )}
 
+      {pendingImage && (
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/[.07] px-3.5 py-2.5 text-sm text-foreground">
+          <img src={pendingImage.data} alt="The photo you attached" className="h-10 w-10 shrink-0 rounded-md border border-border/60 object-cover" />
+          <span className="min-w-0 flex-1 truncate font-semibold">{pendingImage.name}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">Ready — press send</span>
+          <button type="button" onClick={() => setPendingImage(null)} aria-label="Remove the attached photo" className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:text-foreground">
+            <X className="h-3.5 w-3.5" strokeWidth={2} />
+          </button>
+        </div>
+      )}
+
+      {isPreparingImage && (
+        <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">Preparing your photo…</p>
+      )}
+
       <form onSubmit={handleTalkSubmit} className="sticky bottom-3 z-20 mt-5 flex items-center gap-2 rounded-2xl border border-border/80 bg-[#101210]/95 p-2 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.85)] backdrop-blur">
         <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isReadingFile} data-testid="button-talk-attach" aria-label="Attach a file for Lumen to read" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border/90 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">
           <Paperclip className="h-4 w-4" strokeWidth={1.9} />
         </button>
         <input ref={fileInputRef} type="file" accept=".pdf,.txt,.md,.csv,.json,.log,application/pdf,text/plain,text/markdown,text/csv,application/json" onChange={(event) => void handleAttachChange(event)} className="hidden" data-testid="input-talk-file" />
+        <button type="button" onClick={() => imageInputRef.current?.click()} disabled={isPreparingImage} data-testid="button-talk-attach-image" aria-label="Attach a photo for Lumen to read" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border/90 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">
+          <ImagePlus className="h-4 w-4" strokeWidth={1.9} />
+        </button>
+        <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => void handleImageChange(event)} className="hidden" data-testid="input-talk-image" />
         <input
           type="text"
           value={input}
@@ -3557,7 +3695,7 @@ function GeneralChat({
             <Mic className="h-4 w-4" strokeWidth={1.9} />
           </button>
         )}
-        <button type="submit" disabled={isSending || (!input.trim() && !pendingFile)} data-testid="button-send-talk" aria-label="Send message" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">
+        <button type="submit" disabled={isSending || (!input.trim() && !pendingFile && !pendingImage)} data-testid="button-send-talk" aria-label="Send message" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">
           <Send className="h-4 w-4" strokeWidth={1.9} />
         </button>
       </form>

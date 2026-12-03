@@ -157,6 +157,7 @@ export interface LumenChatMessage {
   audioUrl?: string;
   fileName?: string;
   displayText?: string;
+  imageData?: string;
 }
 
 export interface LumenChatInput {
@@ -363,10 +364,11 @@ export interface LumenStudyRead {
 export interface LumenStudyInput {
   problem: string;
   imageData?: string | null;
+  context?: string;
   language: LumenLanguage;
 }
 
-/** Step-by-step mathematics and physics solving: givens, steps, verified answer. */
+/** Step-by-step teaching for any subject and level: key points, steps, verified answer. */
 export async function solveStudy(input: LumenStudyInput): Promise<LumenStudyRead> {
   const response = await fetchWithRetry('/api/lumen/study', {
     method: 'POST',
