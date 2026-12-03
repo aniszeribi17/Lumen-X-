@@ -1226,6 +1226,7 @@ function Home() {
                         <p className="font-display text-[1.05rem] font-semibold leading-none tracking-[-0.045em] text-foreground">lumen <span className="text-primary">x</span></p>
                         <p className="mt-2 text-sm leading-6 text-muted-foreground">Your life, clearer.</p>
                         <p className="mt-1 select-none text-sm leading-6 text-muted-foreground" style={{ WebkitTouchCallout: 'none', touchAction: 'manipulation' }} onClick={handleDesignerTap}>Designed by Anis Zeribi</p>
+                        <img src="/year-2027.png" alt="2027" draggable={false} data-testid="img-year-2027" className="mt-2 h-14 w-auto select-none" />
                         {statsGateOpen && (
                           <div className="mt-3 rounded-lg border border-border/90 p-3">
                             {savedStatsKey ? (
