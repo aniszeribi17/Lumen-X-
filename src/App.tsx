@@ -136,11 +136,32 @@ function Home() {
     const [talkOpen, setTalkOpen] = useState(true);
   const [readOpen, setReadOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [talkMessages, setTalkMessages] = useState<LumenChatMessage[]>([]);
+  const [talkMessages, setTalkMessages] = useState<LumenChatMessage[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('lumenx_talk_history_v1');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as LumenChatMessage[];
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter((m) => m && typeof m.text === 'string' && (m.role === 'user' || m.role === 'assistant'))
+        .map((m) => ({ ...m, audioUrl: undefined }));
+    } catch {
+      return [];
+    }
+  });
   const [talkInput, setTalkInput] = useState('');
   const [talkError, setTalkError] = useState('');
   const [isTalking, setIsTalking] = useState(false);
   const talkRequestIdRef = useRef(0);
+
+  useEffect(() => {
+    try {
+      const trimmed = talkMessages.slice(-60).map((m) => ({ ...m, audioUrl: undefined }));
+      window.localStorage.setItem('lumenx_talk_history_v1', JSON.stringify(trimmed));
+    } catch {
+      /* storage unavailable — history simply will not persist */
+    }
+  }, [talkMessages]);
     const [imageDoorOpen, setImageDoorOpen] = useState(false);
   const [doorImageData, setDoorImageData] = useState<string | null>(null);
   const [doorImageName, setDoorImageName] = useState('');
@@ -587,6 +608,16 @@ function Home() {
     }
   };
   
+  const clearTalkHistory = () => {
+    setTalkMessages([]);
+    setTalkError('');
+    try {
+      window.localStorage.removeItem('lumenx_talk_history_v1');
+    } catch {
+      /* ignore */
+    }
+  };
+
   const sendTalk = async () => {
     const text = talkInput.trim();
     if (!text || isTalking) return;
@@ -940,7 +971,7 @@ function Home() {
               </span>
               <span>
                 <span className="block font-display text-[1.18rem] font-semibold leading-none tracking-[-0.045em] text-foreground">lumen <span className="text-primary">x</span></span>
-                <span className="mt-1 block font-mono-label text-[8px] uppercase tracking-[.21em] text-muted-foreground">private cognitive lens</span>
+                <span className="mt-1 block font-mono-label text-[8px] uppercase tracking-[.21em] text-muted-foreground">a private lens for clarity</span>
                             <span>By Anis Zeribi</span>
                 
               </span>
@@ -1370,6 +1401,7 @@ function Home() {
                     onSend={() => void sendTalk()}
                     onSendVoice={(text, audioUrl) => void sendTalkVoice(text, audioUrl)}
                     onSendFile={(text, name, content) => void sendTalkFile(text, name, content)}
+                    onClearHistory={clearTalkHistory}
                     isSending={isTalking}
                     error={talkError}
                     language={language}
@@ -1673,11 +1705,11 @@ function EmptyState() {
             <span className="h-1 w-1 rounded-full bg-accent" />
           </div>
           <p className="mt-3 font-display text-[1.45rem] font-semibold leading-tight tracking-[-.04em] text-foreground">Bring the unclear thing.</p>
-          <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">Lumen will separate the signal from the noise, then give you a grounded next move.</p>
+          <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">Lumen will separate the signal from the noise, then give you a clear next step.</p>
         </div>
       </div>
       <div className="mt-7 grid gap-2.5 sm:grid-cols-3">
-        {['A message I cannot place', 'A screenshot with too much going on', 'A paragraph I need to answer'].map((item, index) => (
+        {["A message I don't understand", 'A screenshot with too much going on', 'A paragraph I need to answer'].map((item, index) => (
           <div key={item} data-testid={`text-example-${index + 1}`} className="rounded-xl border border-border/70 bg-background/35 px-3 py-3.5 text-xs leading-5 text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground">
             <span className="mb-3 block font-mono-label text-[9px] text-accent">0{index + 1}</span>
             {item}
@@ -2645,6 +2677,113 @@ function VoicePicker({ language }: { language: LumenLanguage }) {
   );
 }
 
+// ---- Share an answer as a branded image card ----
+function wrapCardText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number, maxLines: number): void {
+  const paragraphs = text.split('\n');
+  let line = '';
+  let lines = 0;
+  const drawLine = (value: string) => {
+    ctx.fillText(value, x, y + lines * lineHeight);
+    lines += 1;
+  };
+  for (const paragraph of paragraphs) {
+    const words = paragraph.split(/\s+/).filter(Boolean);
+    if (words.length === 0) {
+      if (lines < maxLines) lines += 1;
+      continue;
+    }
+    for (const word of words) {
+      const test = line ? line + ' ' + word : word;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        if (lines >= maxLines) return;
+        drawLine(line);
+        line = word;
+      } else {
+        line = test;
+      }
+      if (lines >= maxLines) return;
+    }
+    if (line) {
+      if (lines >= maxLines) return;
+      drawLine(line);
+      line = '';
+    }
+  }
+}
+
+async function shareAnswerAsImage(text: string): Promise<void> {
+  const W = 1080;
+  const H = 1350;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.fillStyle = '#070907';
+  ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(W / 2, 250, 40, W / 2, 250, 640);
+  glow.addColorStop(0, 'rgba(52,211,153,0.20)');
+  glow.addColorStop(1, 'rgba(52,211,153,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+  const cx = W / 2;
+  const cy = 208;
+  const s = 72;
+  const grad = ctx.createLinearGradient(cx - s, cy - s, cx + s, cy + s);
+  grad.addColorStop(0, '#6ee7b7');
+  grad.addColorStop(1, '#a3e635');
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 38;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - s, cy - s);
+  ctx.lineTo(cx + s, cy + s);
+  ctx.moveTo(cx + s, cy - s);
+  ctx.lineTo(cx - s, cy + s);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f4f7f2';
+  ctx.font = '700 62px system-ui, sans-serif';
+  ctx.fillText('L U M E N   X', cx, 382);
+  ctx.fillStyle = 'rgba(244,247,242,0.55)';
+  ctx.font = '400 30px system-ui, sans-serif';
+  ctx.fillText('Your life, clearer.', cx, 432);
+  ctx.fillStyle = 'rgba(163,230,53,0.5)';
+  ctx.fillRect(cx - 60, 474, 120, 3);
+  const body = text.length > 640 ? text.slice(0, 640).trimEnd() + '…' : text;
+  ctx.fillStyle = '#e8ede6';
+  ctx.font = '400 41px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  wrapCardText(ctx, body, 84, 578, W - 168, 63, 10);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(244,247,242,0.62)';
+  ctx.font = '500 29px system-ui, sans-serif';
+  ctx.fillText('lumen-x.onrender.com', cx, H - 106);
+  ctx.fillStyle = 'rgba(244,247,242,0.38)';
+  ctx.font = '400 25px system-ui, sans-serif';
+  ctx.fillText('Designed by Anis Zeribi', cx, H - 60);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) return;
+  const file = new File([blob], 'lumen-x-answer.png', { type: 'image/png' });
+  const nav = navigator as Navigator & { canShare?: (data: { files: File[] }) => boolean; share?: (data: { files: File[] }) => Promise<void> };
+  if (nav.canShare && nav.share && nav.canShare({ files: [file] })) {
+    try {
+      await nav.share({ files: [file] });
+      return;
+    } catch {
+      /* user closed the share sheet — fall through to download */
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = 'lumen-x-answer.png';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
 // ---- File reading (Your Chat attachments: PDF + text files) ----
 type PdfJsLibLike = {
   GlobalWorkerOptions: { workerSrc: string };
@@ -2705,6 +2844,7 @@ function GeneralChat({
   onSend,
   onSendVoice,
   onSendFile,
+  onClearHistory,
   isSending,
   error,
   language,
@@ -2715,6 +2855,7 @@ function GeneralChat({
   onSend: () => void;
   onSendVoice: (text: string, audioUrl: string) => void;
   onSendFile: (text: string, fileName: string, fileText: string) => void;
+  onClearHistory: () => void;
   isSending: boolean;
   error: string;
   language: LumenLanguage;
@@ -2762,6 +2903,37 @@ function GeneralChat({
       setFileError(readError instanceof Error && readError.message === 'empty' ? 'No readable text was found in that file.' : 'Lumen could not read that file. Try a PDF or a text file.');
     } finally {
       setIsReadingFile(false);
+    }
+  };
+
+  const [analysisText, setAnalysisText] = useState('');
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+
+  const runAnalysis = async () => {
+    if (isAnalyzing || messages.length < 2) return;
+    setIsAnalyzing(true);
+    setAnalysisText('');
+    const instruction = 'Analyze this whole conversation as one piece: (1) what it is really about beneath the surface, (2) the patterns that repeat, (3) what seems avoided or unsaid, (4) one clear next step. Be specific to this conversation, never generic. Answer in the same language as the conversation.';
+    const reqMessages: LumenChatMessage[] = [
+      ...messages.map((m) => ({ role: m.role, text: m.text })),
+      { role: 'user', text: instruction },
+    ];
+    let streamed = '';
+    try {
+      const reply = await generalChatStream({ messages: reqMessages, language }, (chunk) => {
+        streamed += chunk;
+        setAnalysisText(streamed);
+      });
+      setAnalysisText(reply);
+    } catch {
+      try {
+        const reply = await generalChat({ messages: reqMessages, language });
+        setAnalysisText(reply);
+      } catch {
+        setAnalysisText('Lumen could not analyze this conversation. Check your connection and try again.');
+      }
+    } finally {
+      setIsAnalyzing(false);
     }
   };
 
@@ -2860,6 +3032,36 @@ function GeneralChat({
       <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">Ask me anything — a question, an idea, a draft, a decision. I answer here, in your language.</p>
 
       {messages.length > 0 && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {messages.length >= 2 && (
+            <button type="button" onClick={() => void runAnalysis()} disabled={isAnalyzing} data-testid="button-talk-analyze" className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/[.08] px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/60 disabled:opacity-50">
+              <Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />
+              {isAnalyzing ? 'Analyzing…' : 'Analyze this conversation'}
+            </button>
+          )}
+          <button type="button" onClick={onClearHistory} data-testid="button-talk-new" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/40">
+            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+            New chat
+          </button>
+        </div>
+      )}
+
+      {(analysisText || isAnalyzing) && (
+        <div className="mt-4 rounded-xl border border-primary/30 bg-primary/[.05] px-3.5 py-3" data-testid="panel-talk-analysis">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 font-mono-label text-[8px] uppercase tracking-[.16em] text-muted-foreground">
+              <Sparkles className="h-3 w-3" strokeWidth={1.8} />
+              Conversation analysis
+            </span>
+            <button type="button" onClick={() => setAnalysisText('')} aria-label="Close the analysis" className="grid h-6 w-6 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:text-foreground">
+              <X className="h-3 w-3" strokeWidth={2} />
+            </button>
+          </div>
+          <p className="whitespace-pre-wrap text-sm leading-6 text-foreground" dir="auto">{analysisText || 'Analyzing…'}</p>
+        </div>
+      )}
+
+      {messages.length > 0 && (
         <div className="mt-5 space-y-2.5" data-testid="list-talk-messages">
           {messages.map((message, index) => (
             <div
@@ -2884,10 +3086,16 @@ function GeneralChat({
               )}
               <span className="whitespace-pre-wrap" dir="auto">{message.displayText ?? message.text}</span>
               {message.role === 'assistant' && (
-                <button type="button" onClick={() => toggleSpeak(index, message.text)} data-testid={`button-talk-listen-${index}`} aria-label={speakingIndex === index ? 'Stop listening' : 'Listen to this answer'} className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-[10px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  {speakingIndex === index ? <VolumeX className="h-3 w-3" strokeWidth={2} /> : <Volume2 className="h-3 w-3" strokeWidth={1.8} />}
-                  {speakingIndex === index ? 'Stop' : 'Listen'}
-                </button>
+                <span className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => toggleSpeak(index, message.text)} data-testid={`button-talk-listen-${index}`} aria-label={speakingIndex === index ? 'Stop listening' : 'Listen to this answer'} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-[10px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    {speakingIndex === index ? <VolumeX className="h-3 w-3" strokeWidth={2} /> : <Volume2 className="h-3 w-3" strokeWidth={1.8} />}
+                    {speakingIndex === index ? 'Stop' : 'Listen'}
+                  </button>
+                  <button type="button" onClick={() => void shareAnswerAsImage(message.text)} data-testid={`button-talk-share-${index}`} aria-label="Share this answer as an image" className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-[10px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <Share2 className="h-3 w-3" strokeWidth={1.8} />
+                    Share
+                  </button>
+                </span>
               )}
             </div>
           ))}
