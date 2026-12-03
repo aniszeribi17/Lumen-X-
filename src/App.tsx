@@ -1,4 +1,4 @@
-import { type ChangeEvent, type FormEvent, useRef, useState } from 'react';
+import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -471,11 +471,14 @@ function Home() {
     const femaleHints = ['female', 'woman', 'zira', 'samantha', 'kate', 'serena', 'moira', 'fiona', 'amelie', 'anna', 'katja', 'luciana', 'filiz'];
     const maleHints = ['male', 'man', 'david', 'daniel', 'george', 'arthur', 'thomas', 'pavel', 'emre', 'jorge'];
     const hints = voiceKind === 'female' ? femaleHints : maleHints;
+    const savedURI = (() => { try { return window.localStorage.getItem('lumenx_voice_uri') || ''; } catch { return ''; } })();
+    const savedVoice = savedURI ? window.speechSynthesis.getVoices().find((voice) => voice.voiceURI === savedURI) : undefined;
     const picked =
+      savedVoice ??
       voices.find((voice) => hints.some((hint) => voice.name.toLowerCase().includes(hint))) ??
       (voiceKind === 'female' ? voices[0] : voices[1] ?? voices[0]);
     if (picked) utterance.voice = picked;
-    utterance.pitch = voiceKind === 'female' ? 1.1 : 0.85;
+    utterance.pitch = savedVoice ? 1 : voiceKind === 'female' ? 1.1 : 0.85;
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
     setIsSpeaking(true);
@@ -621,6 +624,42 @@ function Home() {
     }
   };
   
+  const sendTalkVoice = async (voiceText: string, audioUrl: string) => {
+    const text = voiceText.trim();
+    if (!text || isTalking) return;
+    const nextMessages: LumenChatMessage[] = [...talkMessages, { role: 'user', text, ...(audioUrl ? { audioUrl } : {}) }];
+    setTalkMessages(nextMessages);
+    setTalkError('');
+    setIsTalking(true);
+    const talkRequestId = ++talkRequestIdRef.current;
+    let streamed = '';
+    try {
+      const reply = await generalChatStream({ messages: nextMessages, language }, (chunk) => {
+        if (talkRequestId !== talkRequestIdRef.current) return;
+        streamed += chunk;
+        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed }]);
+      });
+      if (talkRequestId !== talkRequestIdRef.current) return;
+      setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+    } catch (error) {
+      if (talkRequestId !== talkRequestIdRef.current) return;
+      if (!streamed) {
+        try {
+          const reply = await generalChat({ messages: nextMessages, language });
+          if (talkRequestId !== talkRequestIdRef.current) return;
+          setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+        } catch (fallbackError) {
+          if (talkRequestId !== talkRequestIdRef.current) return;
+          setTalkError(fallbackError instanceof Error && fallbackError.message ? fallbackError.message : 'Lumen could not answer that. Check your connection and try again.');
+        }
+      } else {
+        setTalkError(error instanceof Error && error.message ? error.message : 'Lumen could not answer that. Check your connection and try again.');
+      }
+    } finally {
+      if (talkRequestId === talkRequestIdRef.current) setIsTalking(false);
+    }
+  };
+
   const handleDoorFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -1042,12 +1081,13 @@ function Home() {
                             { value: 'female', label: 'Female voice' },
                             { value: 'male', label: 'Male voice' },
                           ] as { value: 'female' | 'male'; label: string }[]).map((option) => (
-                            <button key={option.value} type="button" onClick={() => setVoiceKind(option.value)} data-testid={`button-settings-voice-${option.value}`} aria-pressed={voiceKind === option.value} className={voiceKind === option.value ? 'h-10 flex-1 rounded-lg bg-primary/15 px-3 text-sm font-medium text-foreground' : 'h-10 flex-1 rounded-lg border border-border/90 px-3 text-sm text-muted-foreground transition-colors hover:text-foreground'}>
+                            <button key={option.value} type="button" onClick={() => { setVoiceKind(option.value); try { window.localStorage.setItem('lumenx_voice_kind', option.value); } catch { /* ignore */ } }} data-testid={`button-settings-voice-${option.value}`} aria-pressed={voiceKind === option.value} className={voiceKind === option.value ? 'h-10 flex-1 rounded-lg bg-primary/15 px-3 text-sm font-medium text-foreground' : 'h-10 flex-1 rounded-lg border border-border/90 px-3 text-sm text-muted-foreground transition-colors hover:text-foreground'}>
                               {option.label}
                             </button>
                           ))}
                         </div>
                       </div>
+                      <VoicePicker language={language} />
                       <div>
                         <p className="text-sm font-medium text-foreground">Your data</p>
                         <p className="mt-1 text-sm leading-6 text-muted-foreground">Everything lives only on this device. Clearing removes your history and projects.</p>
@@ -1291,6 +1331,7 @@ function Home() {
                     input={talkInput}
                     onInputChange={setTalkInput}
                     onSend={() => void sendTalk()}
+                    onSendVoice={(text, audioUrl) => void sendTalkVoice(text, audioUrl)}
                     isSending={isTalking}
                     error={talkError}
                     language={language}
@@ -2440,11 +2481,138 @@ function ShieldDoor({
   );
 }
 
+const VOICE_PREFIX: Record<LumenLanguage, string> = {
+  ar: 'ar', en: 'en', tr: 'tr', de: 'de', pt: 'pt', ru: 'ru',
+  es: 'es', zh: 'zh', ko: 'ko', ja: 'ja', vi: 'vi', dz: 'ar',
+};
+
+const VOICE_LOCALE: Record<LumenLanguage, string> = {
+  ar: 'ar-DZ', en: 'en-US', tr: 'tr-TR', de: 'de-DE', pt: 'pt-PT', ru: 'ru-RU',
+  es: 'es-ES', zh: 'zh-CN', ko: 'ko-KR', ja: 'ja-JP', vi: 'vi-VN', dz: 'ar-DZ',
+};
+
+const VOICE_SAMPLE: Record<LumenLanguage, string> = {
+  ar: 'مرحباً، أنا لومين. أنا هنا لمساعدتك.',
+  dz: 'مرحباً، أنا لومين. أنا هنا باش نعاونك.',
+  en: 'Hello, I am Lumen. I am here to help you.',
+  tr: 'Merhaba, ben Lumen. Sana yardım etmek için buradayım.',
+  de: 'Hallo, ich bin Lumen. Ich bin hier, um dir zu helfen.',
+  pt: 'Olá, eu sou o Lumen. Estou aqui para te ajudar.',
+  ru: 'Привет, я Люмен. Я здесь, чтобы помочь тебе.',
+  es: 'Hola, soy Lumen. Estoy aquí para ayudarte.',
+  zh: '你好，我是 Lumen。我在这里帮助你。',
+  ko: '안녕하세요, 저는 Lumen입니다. 도와드리러 왔습니다.',
+  ja: 'こんにちは、Lumenです。お手伝いします。',
+  vi: 'Xin chào, tôi là Lumen. Tôi ở đây để giúp bạn.',
+};
+
+const FEMALE_HINTS = ['female', 'woman', 'zira', 'samantha', 'kate', 'serena', 'moira', 'fiona', 'amelie', 'anna', 'katja', 'luciana', 'filiz'];
+const MALE_HINTS = ['male', 'man', 'david', 'daniel', 'george', 'arthur', 'thomas', 'pavel', 'emre', 'jorge'];
+
+function voiceGenderGuess(name: string): 'Female' | 'Male' | '' {
+  const n = name.toLowerCase();
+  if (FEMALE_HINTS.some((h) => n.includes(h))) return 'Female';
+  if (MALE_HINTS.some((h) => n.includes(h))) return 'Male';
+  return '';
+}
+
+function resolveSpeakVoice(language: LumenLanguage): SpeechSynthesisVoice | null {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  const all = window.speechSynthesis.getVoices();
+  if (all.length === 0) return null;
+  let savedURI = '';
+  try { savedURI = window.localStorage.getItem('lumenx_voice_uri') || ''; } catch { savedURI = ''; }
+  if (savedURI) {
+    const saved = all.find((v) => v.voiceURI === savedURI);
+    if (saved) return saved;
+  }
+  const prefix = VOICE_PREFIX[language];
+  const inLang = all.filter((v) => v.lang.toLowerCase().startsWith(prefix));
+  let kind = 'female';
+  try { kind = window.localStorage.getItem('lumenx_voice_kind') || 'female'; } catch { /* ignore */ }
+  const hints = kind === 'male' ? MALE_HINTS : FEMALE_HINTS;
+  return (
+    inLang.find((v) => hints.some((h) => v.name.toLowerCase().includes(h))) ??
+    (kind === 'female' ? inLang[0] : inLang[1] ?? inLang[0]) ??
+    all[0] ??
+    null
+  );
+}
+
+function VoicePicker({ language }: { language: LumenLanguage }) {
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedURI, setSelectedURI] = useState<string>(() => {
+    try { return window.localStorage.getItem('lumenx_voice_uri') || ''; } catch { return ''; }
+  });
+  const [previewURI, setPreviewURI] = useState<string>('');
+  useEffect(() => {
+    if (!('speechSynthesis' in window)) return;
+    const load = () => setVoices(window.speechSynthesis.getVoices());
+    load();
+    window.speechSynthesis.addEventListener('voiceschanged', load);
+    return () => window.speechSynthesis.removeEventListener('voiceschanged', load);
+  }, []);
+  if (!('speechSynthesis' in window)) return null;
+  const prefix = VOICE_PREFIX[language];
+  const sorted = [...voices].sort((a, b) => {
+    const am = a.lang.toLowerCase().startsWith(prefix) ? 0 : 1;
+    const bm = b.lang.toLowerCase().startsWith(prefix) ? 0 : 1;
+    return am - bm || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name);
+  });
+  const preview = (voice: SpeechSynthesisVoice) => {
+    if (previewURI === voice.voiceURI) {
+      window.speechSynthesis.cancel();
+      setPreviewURI('');
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(VOICE_SAMPLE[language]);
+    u.voice = voice;
+    u.lang = voice.lang;
+    u.onend = () => setPreviewURI('');
+    u.onerror = () => setPreviewURI('');
+    setPreviewURI(voice.voiceURI);
+    window.speechSynthesis.speak(u);
+  };
+  const choose = (voice: SpeechSynthesisVoice) => {
+    setSelectedURI(voice.voiceURI);
+    try { window.localStorage.setItem('lumenx_voice_uri', voice.voiceURI); } catch { /* ignore */ }
+  };
+  return (
+    <div className="mt-4">
+      <p className="text-sm font-medium text-foreground">Answer voice</p>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">Voices come from this device. Tap one to use it for spoken answers — preview it first.</p>
+      {sorted.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">No voices found on this device yet.</p>
+      ) : (
+        <div className="mt-2 max-h-64 space-y-1.5 overflow-y-auto pr-1">
+          {sorted.map((voice) => {
+            const gender = voiceGenderGuess(voice.name);
+            const active = selectedURI === voice.voiceURI;
+            return (
+              <div key={voice.voiceURI} className={active ? 'flex items-center gap-2 rounded-lg bg-primary/15 px-3 py-2' : 'flex items-center gap-2 rounded-lg border border-border/90 px-3 py-2'}>
+                <button type="button" onClick={() => choose(voice)} data-testid={`button-voice-pick-${voice.voiceURI}`} aria-pressed={active} className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <span className="block truncate text-sm font-medium text-foreground">{voice.name}</span>
+                  <span className="block text-[11px] text-muted-foreground">{voice.lang}{gender ? ` • ${gender}` : ''}</span>
+                </button>
+                <button type="button" onClick={() => preview(voice)} data-testid={`button-voice-preview-${voice.voiceURI}`} aria-label={`Preview ${voice.name}`} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  {previewURI === voice.voiceURI ? <VolumeX className="h-4 w-4" strokeWidth={1.8} /> : <Volume2 className="h-4 w-4" strokeWidth={1.8} />}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function GeneralChat({
   messages,
   input,
   onInputChange,
   onSend,
+  onSendVoice,
   isSending,
   error,
   language,
@@ -2453,6 +2621,7 @@ function GeneralChat({
   input: string;
   onInputChange: (value: string) => void;
   onSend: () => void;
+  onSendVoice: (text: string, audioUrl: string) => void;
   isSending: boolean;
   error: string;
   language: LumenLanguage;
@@ -2460,6 +2629,103 @@ function GeneralChat({
   const handleTalkSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onSend();
+  };
+
+  const [isRecording, setIsRecording] = useState(false);
+  const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const transcriptRef = useRef('');
+  const speechAvailable =
+    typeof window !== 'undefined' &&
+    ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+
+  useEffect(() => {
+    return () => {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
+
+  const stopRecording = () => {
+    recognitionRef.current?.stop();
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop();
+    setIsRecording(false);
+  };
+
+  const startRecording = async () => {
+    transcriptRef.current = '';
+    chunksRef.current = [];
+    let recorder: MediaRecorder | null = null;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      recorder = new MediaRecorder(stream);
+      recorderRef.current = recorder;
+      recorder.ondataavailable = (event) => { if (event.data.size > 0) chunksRef.current.push(event.data); };
+      recorder.onstop = () => {
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+        const blob = new Blob(chunksRef.current, { type: recorder?.mimeType || 'audio/webm' });
+        const url = URL.createObjectURL(blob);
+        window.setTimeout(() => {
+          const text = transcriptRef.current.trim();
+          if (text) onSendVoice(text, url);
+        }, 400);
+      };
+      recorder.start();
+    } catch {
+      recorderRef.current = null;
+    }
+    const RecognitionCtor =
+      (window as unknown as { SpeechRecognition?: new () => SpeechRecognitionLike }).SpeechRecognition ??
+      (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecognitionLike }).webkitSpeechRecognition;
+    if (!RecognitionCtor && !recorder) return;
+    if (RecognitionCtor) {
+      const recognition = new RecognitionCtor();
+      recognitionRef.current = recognition;
+      recognition.lang = VOICE_LOCALE[language];
+      recognition.interimResults = false;
+      recognition.onresult = (event: SpeechRecognitionEventLike) => {
+        const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+        if (transcript) transcriptRef.current = transcriptRef.current ? `${transcriptRef.current} ${transcript}` : transcript;
+      };
+      recognition.onend = () => {
+        if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop();
+        setIsRecording(false);
+      };
+      recognition.onerror = () => {
+        if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop();
+        setIsRecording(false);
+      };
+      recognition.start();
+    }
+    setIsRecording(true);
+  };
+
+  const toggleVoice = () => {
+    if (isRecording) { stopRecording(); return; }
+    void startRecording();
+  };
+
+  const toggleSpeak = (index: number, text: string) => {
+    if (!('speechSynthesis' in window)) return;
+    if (speakingIndex === index) {
+      window.speechSynthesis.cancel();
+      setSpeakingIndex(null);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voice = resolveSpeakVoice(language);
+    if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
+    else utterance.lang = VOICE_LOCALE[language];
+    utterance.onend = () => setSpeakingIndex(null);
+    utterance.onerror = () => setSpeakingIndex(null);
+    setSpeakingIndex(index);
+    window.speechSynthesis.speak(utterance);
   };
 
   return (
@@ -2484,7 +2750,16 @@ function GeneralChat({
               <span className="mb-1.5 block font-mono-label text-[8px] uppercase tracking-[.16em] text-muted-foreground">
                 {message.role === 'user' ? 'You' : 'Lumen'}
               </span>
+              {message.audioUrl && (
+                <audio controls src={message.audioUrl} className="mb-2 w-full" data-testid={`audio-talk-message-${index}`} />
+              )}
               <span className="whitespace-pre-wrap" dir="auto">{message.text}</span>
+              {message.role === 'assistant' && (
+                <button type="button" onClick={() => toggleSpeak(index, message.text)} data-testid={`button-talk-listen-${index}`} aria-label={speakingIndex === index ? 'Stop listening' : 'Listen to this answer'} className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-[10px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  {speakingIndex === index ? <VolumeX className="h-3 w-3" strokeWidth={2} /> : <Volume2 className="h-3 w-3" strokeWidth={1.8} />}
+                  {speakingIndex === index ? 'Stop' : 'Listen'}
+                </button>
+              )}
             </div>
           ))}
           {isSending && (
@@ -2500,6 +2775,13 @@ function GeneralChat({
         <p className="mt-4 text-sm leading-6 text-destructive" role="alert" data-testid="status-talk-error">{error}</p>
       )}
 
+      {isRecording && (
+        <p className="mt-4 flex items-center gap-2 text-sm text-destructive" aria-live="polite">
+          <Mic className="h-4 w-4 animate-pulse" strokeWidth={1.8} />
+          Listening… tap the microphone again to send.
+        </p>
+      )}
+
       <form onSubmit={handleTalkSubmit} className="sticky bottom-3 z-20 mt-5 flex items-center gap-2 rounded-2xl border border-border/80 bg-[#101210]/95 p-2 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.85)] backdrop-blur">
         <input
           type="text"
@@ -2510,6 +2792,11 @@ function GeneralChat({
           maxLength={4000}
           className="h-11 min-w-0 flex-1 rounded-lg border border-border/90 bg-background/40 px-3.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50"
         />
+        {speechAvailable && (
+          <button type="button" onClick={toggleVoice} data-testid="button-talk-mic" aria-label={isRecording ? 'Stop and send voice message' : 'Send a voice message'} className={isRecording ? 'grid h-11 w-11 shrink-0 animate-pulse place-items-center rounded-lg bg-destructive text-destructive-foreground' : 'grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border/90 text-muted-foreground transition-colors hover:text-foreground'}>
+            <Mic className="h-4 w-4" strokeWidth={1.9} />
+          </button>
+        )}
         <button type="submit" disabled={isSending || !input.trim()} data-testid="button-send-talk" aria-label="Send message" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">
           <Send className="h-4 w-4" strokeWidth={1.9} />
         </button>

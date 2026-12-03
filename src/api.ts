@@ -89,6 +89,7 @@ export async function analyzeInput(input: LumenAnalysisInput): Promise<LumenAnal
 export interface LumenChatMessage {
   role: 'user' | 'assistant';
   text: string;
+  audioUrl?: string;
 }
 
 export interface LumenChatInput {
