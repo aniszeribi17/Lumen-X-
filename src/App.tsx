@@ -23,6 +23,7 @@ import {
     Mic,
     Ear,
     Newspaper,
+    CloudSun,
   MessageSquareText,
   MoreHorizontal,
   Paperclip,
@@ -73,10 +74,10 @@ function AppTile({ href, label, testId, bg, ring, children }: { href: string; la
   );
 }
 import { analyzeInput, chatFollowUp, adviseMe, solveStudy, researchTopic,
-         analyzeImage, checkShield, generalChat, generalChatStream, chatFollowUpStream, analyzeEar, transcribeAudio, fetchNews
+         analyzeImage, checkShield, generalChat, generalChatStream, chatFollowUpStream, analyzeEar, transcribeAudio, fetchNews, readLink, fetchWeather
        , supportChat, supportChatStream, type
 
-        LumenAnalysis, type LumenChatMessage, type LumenImageRead, type LumenAdvisorRead, type LumenStudyRead, type LumenResearchResult, type LumenEarResult, type LumenNewsResult,
+        LumenAnalysis, type LumenChatMessage, type LumenImageRead, type LumenAdvisorRead, type LumenStudyRead, type LumenResearchResult, type LumenEarResult, type LumenNewsResult, type LumenWeatherResult,
         type LumenLanguage, type LumenShieldRead
 
         , type LumenMode } from './api';
@@ -253,6 +254,7 @@ function Home() {
   const [isStudyImageProcessing, setIsStudyImageProcessing] = useState(false);
     const [researchOpen, setResearchOpen] = useState(false);
   const [newsOpen, setNewsOpen] = useState(false);
+  const [weatherOpen, setWeatherOpen] = useState(false);
   const [researchQuestion, setResearchQuestion] = useState('');
   const [researchResult, setResearchResult] = useState<LumenResearchResult | null>(null);
   const [researchError, setResearchError] = useState('');
@@ -512,7 +514,7 @@ function Home() {
     setView('result');
     setErrorMessage('');
     setReadOpen(true);
-    setTalkOpen(false); setEarOpen(false); setNewsOpen(false);
+    setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false);
     setSupportOpen(false);
     setImageDoorOpen(false);
     setShieldOpen(false);
@@ -702,6 +704,31 @@ function Home() {
       setTalkInput('');
       setTalkError('');
       return;
+    }
+    const linkMatch = text.match(/https?:\/\/[^\s]+/);
+    if (linkMatch) {
+      const linkUrl = linkMatch[0];
+      const focus = text.replace(linkUrl, '').trim();
+      if (focus.length <= 140) {
+        const linkMessages: LumenChatMessage[] = [...talkMessages, { role: 'user', text }];
+        setTalkMessages(linkMessages);
+        setTalkInput('');
+        setTalkError('');
+        setIsTalking(true);
+        const linkRequestId = ++talkRequestIdRef.current;
+        try {
+          const result = await readLink(linkUrl, focus, language);
+          if (linkRequestId !== talkRequestIdRef.current) return;
+          const replyText = result.title ? `${result.title}\n\n${result.summary}` : result.summary;
+          setTalkMessages([...linkMessages, { role: 'assistant', text: replyText }]);
+        } catch (linkError) {
+          if (linkRequestId !== talkRequestIdRef.current) return;
+          setTalkError(linkError instanceof Error && linkError.message ? linkError.message : 'Lumen could not read that link. Check your connection and try again.');
+        } finally {
+          if (linkRequestId === talkRequestIdRef.current) setIsTalking(false);
+        }
+        return;
+      }
     }
     const nextMessages: LumenChatMessage[] = [...talkMessages, { role: 'user', text }];
     setTalkMessages(nextMessages);
@@ -974,7 +1001,7 @@ function Home() {
   
   const openEar = () => {
     setEarOpen(true);
-    setNewsOpen(false);
+    setNewsOpen(false); setWeatherOpen(false);
     setTalkOpen(false);
     setReadOpen(false);
     setOptionsOpen(false);
@@ -1128,7 +1155,7 @@ function Home() {
     setShieldOpen(false);
     setAdvisorOpen(false);
     setResearchOpen(false);
-    setEarOpen(false); setNewsOpen(false);
+    setEarOpen(false); setNewsOpen(false); setWeatherOpen(false);
     setTalkOpen(door === 'chat');
     setStudyOpen(door === 'study');
   };
@@ -1157,7 +1184,7 @@ function Home() {
     setCopied(false);
     setReadOpen(false);
     setTalkOpen(true);
-    setEarOpen(false); setNewsOpen(false);
+    setEarOpen(false); setNewsOpen(false); setWeatherOpen(false);
     setSupportOpen(false);
     setImageDoorOpen(false);
     setShieldOpen(false);
@@ -1555,8 +1582,8 @@ function Home() {
               )}
 
             <div className="appear appear-delay-2 w-full">
-                  {(readOpen || supportOpen || imageDoorOpen || shieldOpen || advisorOpen || studyOpen || researchOpen || newsOpen) && (
-                    <button type="button" onClick={() => { setReadOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); setTalkOpen(true); setEarOpen(false); setNewsOpen(false); }} data-testid="button-back-to-chat" className="mb-4 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+                  {(readOpen || supportOpen || imageDoorOpen || shieldOpen || advisorOpen || studyOpen || researchOpen || newsOpen || weatherOpen) && (
+                    <button type="button" onClick={() => { setReadOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); setTalkOpen(true); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); }} data-testid="button-back-to-chat" className="mb-4 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
                       <ChevronLeft className="h-4 w-4" strokeWidth={1.7} />
                       {T.nav_chat}
                     </button>
@@ -1687,39 +1714,43 @@ function Home() {
                               </button>
                               {optionsOpen && (
                                 <div className="mt-1 space-y-0.5">
-                                  <button type="button" onClick={() => { setReadOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-read" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setReadOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-read" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Eye className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_read}
                                   </button>
-                                  <button type="button" onClick={() => { setImageDoorOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-image" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setImageDoorOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-image" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <ScanEye className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_image}
                                   </button>
-                                  <button type="button" onClick={() => { setShieldOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-shield" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setShieldOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-shield" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <ShieldAlert className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_shield}
                                   </button>
-                                  <button type="button" onClick={() => { setAdvisorOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-advisor" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setAdvisorOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-advisor" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Compass className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_advisor}
                                   </button>
-                                  <button type="button" onClick={() => { setStudyOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setResearchOpen(false); }} data-testid="button-option-study" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setStudyOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setResearchOpen(false); }} data-testid="button-option-study" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <GraduationCap className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_study}
                                   </button>
-                                  <button type="button" onClick={() => { setResearchOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); }} data-testid="button-option-research" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setResearchOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); }} data-testid="button-option-research" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Search className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_research}
                                   </button>
-                                  <button type="button" onClick={() => { setNewsOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-news" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setNewsOpen(true); setTalkOpen(false); setEarOpen(false); setWeatherOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-news" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Newspaper className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_news}
+                                  </button>
+                                  <button type="button" onClick={() => { setWeatherOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); setNewsOpen(false); }} data-testid="button-option-weather" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                    <CloudSun className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
+                                    {T.nav_weather}
                                   </button>
                                   <button type="button" onClick={openEar} data-testid="button-option-ear" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Ear className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_ear}
                                   </button>
-                                  <button type="button" onClick={() => { setSupportOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setReadOpen(false); setOptionsOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-support" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setSupportOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setReadOpen(false); setOptionsOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-support" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Heart className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_support}
                                   </button>
@@ -1832,6 +1863,11 @@ function Home() {
                                   {newsOpen && (
                       <div className="mb-3">
                         <NewsDoor language={language} />
+                      </div>
+                    )}
+                                  {weatherOpen && (
+                      <div className="mb-3">
+                        <WeatherDoor language={language} />
                       </div>
                     )}
                                   {researchOpen && (
@@ -2601,6 +2637,113 @@ const NEWS_TOPIC_KEYS = [
   { key: 'health', labelKey: 'topic_health' },
   { key: 'fun', labelKey: 'topic_fun' },
 ] as const;
+
+
+function weatherKey(code: number): 'w_clear' | 'w_cloudy' | 'w_fog' | 'w_drizzle' | 'w_rain' | 'w_snow' | 'w_storm' {
+  if (code === 0 || code === 1) return 'w_clear';
+  if (code === 2 || code === 3) return 'w_cloudy';
+  if (code === 45 || code === 48) return 'w_fog';
+  if ([51, 53, 55, 56, 57].includes(code)) return 'w_drizzle';
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return 'w_rain';
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return 'w_snow';
+  if ([95, 96, 99].includes(code)) return 'w_storm';
+  return 'w_cloudy';
+}
+
+const WEATHER_EMOJI: Record<string, string> = {
+  w_clear: '\u2600\uFE0F',
+  w_cloudy: '\u2601\uFE0F',
+  w_fog: '\uD83C\uDF2B\uFE0F',
+  w_drizzle: '\uD83C\uDF26\uFE0F',
+  w_rain: '\uD83C\uDF27\uFE0F',
+  w_snow: '\u2744\uFE0F',
+  w_storm: '\u26C8\uFE0F',
+};
+
+function WeatherDoor({ language }: { language: LumenLanguage }) {
+  const T = uiText(language);
+  const [city, setCity] = useState('');
+  const [data, setData] = useState<LumenWeatherResult | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const name = city.trim();
+    if (!name || loading) return;
+    setLoading(true);
+    setError('');
+    try {
+      setData(await fetchWeather(name, language));
+    } catch (loadError) {
+      setError(loadError instanceof Error && loadError.message ? loadError.message : 'Weather could not be loaded. Try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const cur = data?.current;
+  const curKey = cur ? weatherKey(cur.weather_code) : 'w_cloudy';
+
+  return (
+    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-weather-door">
+      <div className="flex items-center gap-2 text-accent">
+        <CloudSun className="h-4 w-4" strokeWidth={1.7} />
+        <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">{T.nav_weather}</h2>
+      </div>
+      <p className="mt-3 text-sm leading-6 text-muted-foreground">{T.weather_intro}</p>
+
+      <form onSubmit={(event) => void submit(event)} className="mt-4 flex gap-2">
+        <input value={city} onChange={(event) => setCity(event.target.value)} placeholder={T.weather_placeholder} className="h-11 min-w-0 flex-1 rounded-lg border border-border/90 bg-background/40 px-3 text-sm text-foreground" data-testid="input-weather-city" />
+        <button type="submit" disabled={loading} className="h-11 shrink-0 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity disabled:opacity-60" data-testid="button-weather-get">
+          {T.weather_get}
+        </button>
+      </form>
+
+      {loading && (
+        <div className="mt-5 flex items-center gap-2.5 text-sm text-muted-foreground" aria-live="polite">
+          <span className="thinking-dots" aria-hidden="true"><span /><span /><span /></span>
+          {T.thinking}
+        </div>
+      )}
+
+      {error && (
+        <p className="mt-4 text-sm leading-6 text-destructive" role="alert">{error}</p>
+      )}
+
+      {data && cur && (
+        <div className="mt-5">
+          <div className="rounded-xl border border-primary/25 bg-primary/[.06] px-4 py-4">
+            <p className="text-sm font-medium text-foreground">{data.name}{data.country ? `, ${data.country}` : ''}</p>
+            <p className="mt-1 flex items-center gap-2 text-4xl font-semibold text-foreground">
+              <span>{WEATHER_EMOJI[curKey]}</span>
+              {Math.round(cur.temperature_2m)}°
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">{T[curKey]}</p>
+            <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+              <span className="rounded-full border border-border/80 px-2.5 py-1">{T.weather_feels}: {Math.round(cur.apparent_temperature)}°</span>
+              <span className="rounded-full border border-border/80 px-2.5 py-1">{T.weather_humidity}: {Math.round(cur.relative_humidity_2m)}%</span>
+              <span className="rounded-full border border-border/80 px-2.5 py-1">{T.weather_wind}: {Math.round(cur.wind_speed_10m)} km/h</span>
+            </div>
+          </div>
+          <p className="mt-4 font-mono-label text-[8px] uppercase tracking-[.16em] text-muted-foreground">{T.weather_days}</p>
+          <div className="mt-2 space-y-2">
+            {data.daily.time.map((day, i) => {
+              const key = weatherKey(data.daily.weather_code[i]);
+              return (
+                <div key={day} className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-background/35 px-4 py-2.5 text-sm">
+                  <span className="text-muted-foreground">{new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                  <span className="flex items-center gap-2 text-foreground"><span>{WEATHER_EMOJI[key]}</span>{T[key]}</span>
+                  <span className="text-foreground">{Math.round(data.daily.temperature_2m_min[i])}° – {Math.round(data.daily.temperature_2m_max[i])}°</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </article>
+  );
+}
 
 function NewsDoor({ language }: { language: LumenLanguage }) {
   const T = uiText(language);

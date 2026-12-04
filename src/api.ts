@@ -575,3 +575,51 @@ export async function fetchNews(topic: string, language: LumenLanguage): Promise
   }
   return data as unknown as LumenNewsResult;
 }
+
+
+export interface LumenLinkResult {
+  title: string;
+  summary: string;
+  kind: string;
+}
+
+export async function readLink(url: string, focus: string, language: LumenLanguage): Promise<LumenLinkResult> {
+  const response = await fetch('/api/lumen/read-link', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url, focus, language }),
+  });
+  const data = (await response.json().catch(() => null)) as { error?: string } | null;
+  if (!response.ok) {
+    throw new Error(data?.error || 'That link could not be read. Try again.');
+  }
+  return data as unknown as LumenLinkResult;
+}
+
+export interface LumenWeatherResult {
+  name: string;
+  country: string;
+  current: {
+    temperature_2m: number;
+    apparent_temperature: number;
+    relative_humidity_2m: number;
+    wind_speed_10m: number;
+    weather_code: number;
+  };
+  daily: {
+    time: string[];
+    weather_code: number[];
+    temperature_2m_max: number[];
+    temperature_2m_min: number[];
+    precipitation_probability_max: (number | null)[];
+  };
+}
+
+export async function fetchWeather(city: string, language: LumenLanguage): Promise<LumenWeatherResult> {
+  const response = await fetch(`/api/lumen/weather?city=${encodeURIComponent(city)}&language=${encodeURIComponent(language)}`);
+  const data = (await response.json().catch(() => null)) as { error?: string } | null;
+  if (!response.ok) {
+    throw new Error(data?.error || 'Weather could not be loaded. Try again.');
+  }
+  return data as unknown as LumenWeatherResult;
+}
