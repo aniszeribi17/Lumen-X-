@@ -177,19 +177,9 @@ function Home() {
     const [talkOpen, setTalkOpen] = useState(true);
   const [readOpen, setReadOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [talkMessages, setTalkMessages] = useState<LumenChatMessage[]>(() => {
-    try {
-      const raw = window.localStorage.getItem('lumenx_talk_history_v1');
-      if (!raw) return [];
-      const parsed = JSON.parse(raw) as LumenChatMessage[];
-      if (!Array.isArray(parsed)) return [];
-      return parsed
-        .filter((m) => m && typeof m.text === 'string' && (m.role === 'user' || m.role === 'assistant'))
-        .map((m) => ({ ...m, audioUrl: undefined }));
-    } catch {
-      return [];
-    }
-  });
+  const [conversations, setConversations] = useState<StoredConversation[]>(() => loadTalkStore().list);
+  const [currentConvoId, setCurrentConvoId] = useState<string>(() => loadTalkStore().currentId);
+  const [talkMessages, setTalkMessages] = useState<LumenChatMessage[]>(() => loadTalkStore().messages);
   const [talkInput, setTalkInput] = useState('');
   const [talkError, setTalkError] = useState('');
   const [isTalking, setIsTalking] = useState(false);
@@ -225,13 +215,22 @@ function Home() {
   }, []);
 
   useEffect(() => {
-    try {
-      const trimmed = talkMessages.slice(-60).map((m) => ({ ...m, audioUrl: undefined, imageData: undefined, videoData: undefined, artUrl: undefined, artPrompt: undefined }));
-      window.localStorage.setItem('lumenx_talk_history_v1', JSON.stringify(trimmed));
-    } catch {
-      /* storage unavailable — history simply will not persist */
-    }
-  }, [talkMessages]);
+    const trimmed = talkMessages.slice(-60).map((m) => ({ ...m, audioUrl: undefined, imageData: undefined, videoData: undefined, artUrl: undefined, artPrompt: undefined }));
+    setConversations((prev) => {
+      let next = prev.filter((c) => c.id !== currentConvoId);
+      if (trimmed.length > 0) {
+        const firstUser = trimmed.find((m) => m.role === 'user');
+        const title = (firstUser?.displayText ?? firstUser?.text ?? 'Conversation').slice(0, 60);
+        next = [{ id: currentConvoId, title, at: Date.now(), messages: trimmed }, ...next].slice(0, 30);
+      }
+      try {
+        window.localStorage.setItem('lumenx_conversations_v1', JSON.stringify({ list: next, currentId: currentConvoId }));
+      } catch {
+        /* storage unavailable — history simply will not persist */
+      }
+      return next;
+    });
+  }, [talkMessages, currentConvoId]);
     const [imageDoorOpen, setImageDoorOpen] = useState(false);
   const [doorImageData, setDoorImageData] = useState<string | null>(null);
   const [doorImageName, setDoorImageName] = useState('');
@@ -695,12 +694,34 @@ function Home() {
   };
   
   const clearTalkHistory = () => {
+    // A new chat is a brand-new conversation; the previous one stays saved in History.
+    setCurrentConvoId(`convo-${Date.now()}`);
     setTalkMessages([]);
     setTalkError('');
-    try {
-      window.localStorage.removeItem('lumenx_talk_history_v1');
-    } catch {
-      /* ignore */
+  };
+
+  const openConversation = (id: string) => {
+    const entry = conversations.find((c) => c.id === id);
+    if (!entry) return;
+    setCurrentConvoId(id);
+    setTalkMessages(entry.messages.map((m) => ({ ...m, audioUrl: undefined })));
+    setTalkError('');
+    openDoorFromPanel('chat');
+  };
+
+  const deleteConversation = (id: string) => {
+    setConversations((prev) => {
+      const next = prev.filter((c) => c.id !== id);
+      try {
+        window.localStorage.setItem('lumenx_conversations_v1', JSON.stringify({ list: next, currentId: id === currentConvoId ? '' : currentConvoId }));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+    if (id === currentConvoId) {
+      setCurrentConvoId(`convo-${Date.now()}`);
+      setTalkMessages([]);
     }
   };
 
@@ -1357,6 +1378,26 @@ function Home() {
                         Projects
                         <span className="ml-auto text-xs text-muted-foreground">{projects.length}</span>
                       </button>
+                    </div>
+                    <div className="mt-6 flex items-center gap-2 text-accent">
+                      <MessageSquareText className="h-4 w-4" strokeWidth={1.7} />
+                      <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em]">{T.conversations}</h3>
+                    </div>
+                    <div className="mt-2 space-y-1">
+                      {conversations.length === 0 && (
+                        <p className="px-1 py-2 text-sm leading-6 text-muted-foreground">Nothing saved yet. Your conversations will appear here.</p>
+                      )}
+                      {conversations.slice(0, 8).map((entry) => (
+                        <div key={entry.id} className="flex items-center gap-1">
+                          <button type="button" onClick={() => openConversation(entry.id)} className="block min-w-0 flex-1 rounded-lg px-3 py-2 text-left transition-colors hover:bg-secondary">
+                            <span className={`block truncate text-sm font-medium ${entry.id === currentConvoId ? 'text-primary' : 'text-foreground'}`} dir="auto">{entry.title}</span>
+                            <span className="mt-0.5 block text-[11px] text-muted-foreground">{new Date(entry.at).toLocaleDateString()} · {entry.messages.length}</span>
+                          </button>
+                          <button type="button" onClick={() => deleteConversation(entry.id)} aria-label="Delete this conversation" className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:text-destructive">
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+                          </button>
+                        </div>
+                      ))}
                     </div>
                     <div className="mt-6 flex items-center gap-2 text-accent">
                       <History className="h-4 w-4" strokeWidth={1.7} />
@@ -2746,6 +2787,58 @@ const WEATHER_EMOJI: Record<string, string> = {
 
 
 
+interface StoredConversation {
+  id: string;
+  title: string;
+  at: number;
+  messages: LumenChatMessage[];
+}
+
+let talkStoreCache: { list: StoredConversation[]; currentId: string; messages: LumenChatMessage[] } | null = null;
+
+function loadTalkStore(): { list: StoredConversation[]; currentId: string; messages: LumenChatMessage[] } {
+  if (talkStoreCache) return talkStoreCache;
+  let list: StoredConversation[] = [];
+  let currentId = '';
+  try {
+    const raw = window.localStorage.getItem('lumenx_conversations_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw) as { list?: StoredConversation[]; currentId?: string };
+      if (Array.isArray(parsed.list)) {
+        list = parsed.list.filter((c) => c && typeof c.id === 'string' && Array.isArray(c.messages));
+      }
+      if (typeof parsed.currentId === 'string') currentId = parsed.currentId;
+    }
+    if (list.length === 0) {
+      const old = window.localStorage.getItem('lumenx_talk_history_v1');
+      if (old) {
+        const parsedOld = JSON.parse(old) as LumenChatMessage[];
+        if (Array.isArray(parsedOld) && parsedOld.length > 0) {
+          const firstUser = parsedOld.find((m) => m.role === 'user');
+          const migrated: StoredConversation = {
+            id: `convo-${Date.now()}`,
+            title: (firstUser?.displayText ?? firstUser?.text ?? 'Conversation').slice(0, 60),
+            at: Date.now(),
+            messages: parsedOld,
+          };
+          list = [migrated];
+          currentId = migrated.id;
+        }
+        window.localStorage.removeItem('lumenx_talk_history_v1');
+      }
+    }
+  } catch {
+    /* storage unavailable */
+  }
+  if (!currentId) currentId = `convo-${Date.now()}`;
+  const current = list.find((c) => c.id === currentId);
+  const messages = (current ? current.messages : [])
+    .filter((m) => m && typeof m.text === 'string' && (m.role === 'user' || m.role === 'assistant'))
+    .map((m) => ({ ...m, audioUrl: undefined }));
+  talkStoreCache = { list, currentId, messages };
+  return talkStoreCache;
+}
+
 function downloadTextFile(filename: string, text: string) {
   try {
     const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
@@ -3992,6 +4085,34 @@ function detectTextLang(text: string): LumenLanguage | null {
   return null;
 }
 
+function speakNow(utterance: SpeechSynthesisUtterance) {
+  if (!('speechSynthesis' in window)) return;
+  const synth = window.speechSynthesis;
+  const speak = () => {
+    try { synth.resume(); } catch { /* ignore */ }
+    synth.speak(utterance);
+  };
+  if (synth.speaking || synth.pending) {
+    // Android browsers drop an utterance spoken immediately after cancel()
+    synth.cancel();
+    window.setTimeout(speak, 90);
+    return;
+  }
+  if (synth.getVoices().length === 0) {
+    const onVoices = () => {
+      synth.removeEventListener('voiceschanged', onVoices);
+      speak();
+    };
+    synth.addEventListener('voiceschanged', onVoices);
+    window.setTimeout(() => {
+      synth.removeEventListener('voiceschanged', onVoices);
+      if (!synth.speaking) speak();
+    }, 400);
+    return;
+  }
+  speak();
+}
+
 function resolveSpeakVoice(language: LumenLanguage): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const all = window.speechSynthesis.getVoices();
@@ -4518,7 +4639,6 @@ function GeneralChat({
       setSpeakingIndex(null);
       return;
     }
-    window.speechSynthesis.cancel();
     const tagged = messages[index]?.voiceLang;
     const detected = detectTextLang(text);
     const spokenLang: LumenLanguage =
@@ -4536,7 +4656,7 @@ function GeneralChat({
     utterance.onend = () => setSpeakingIndex(null);
     utterance.onerror = () => setSpeakingIndex(null);
     setSpeakingIndex(index);
-    window.speechSynthesis.speak(utterance);
+    speakNow(utterance);
   };
 
   const [voiceMode, setVoiceMode] = useState(false);
@@ -4545,7 +4665,6 @@ function GeneralChat({
 
   const speakForVoiceMode = (text: string, taggedLang: LumenLanguage | undefined, onEnd: () => void) => {
     if (!('speechSynthesis' in window)) { onEnd(); return; }
-    window.speechSynthesis.cancel();
     const detected = detectTextLang(text);
     const spokenLang: LumenLanguage =
       taggedLang && taggedLang in VOICE_LOCALE
@@ -4561,7 +4680,7 @@ function GeneralChat({
     else utterance.lang = VOICE_LOCALE[spokenLang];
     utterance.onend = onEnd;
     utterance.onerror = onEnd;
-    window.speechSynthesis.speak(utterance);
+    speakNow(utterance);
   };
 
   useEffect(() => {
