@@ -4774,22 +4774,24 @@ function GeneralChat({
   );
 
   return (
-    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-general-chat">
-      <div className="flex items-center gap-3">
-        <img src="/dabdoob-face.png" alt="Lumen X" className="h-11 w-11 shrink-0 rounded-full border border-primary/60 object-cover" />
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-bold leading-tight text-foreground">Lumen X</h2>
-          <p className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-tight text-muted-foreground">
+    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" style={{ backgroundImage: 'radial-gradient(ellipse 75% 340px at 50% 0%, rgba(163,230,53,0.13), transparent 70%)' }} dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-general-chat">
+      <div className="relative flex flex-col items-center pt-2 text-center">
+        <img src="/dabdoob-face.png" alt="Lumen X" className="h-24 w-24 rounded-full border-2 border-primary object-cover shadow-[0_0_50px_rgba(163,230,53,0.25)]" />
+        <div className="mt-4 rounded-2xl border border-white/10 bg-black/40 px-6 py-3">
+          <h2 className="text-lg font-bold leading-tight text-white">Lumen X</h2>
+          <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-white/60">
             {isSending ? (<>{workingDots}<span>{T.is_working}</span></>) : (<span>{T.tagline}</span>)}
           </p>
         </div>
         {speechAvailable && (
-          <button type="button" onClick={openCall} data-testid="button-talk-call" aria-label={T.voice_mode} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-transform duration-200 hover:-translate-y-0.5">
+          <button type="button" onClick={openCall} data-testid="button-talk-call" aria-label={T.voice_mode} className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full bg-primary text-primary-foreground transition-transform duration-200 hover:-translate-y-0.5">
             <Phone className="h-5 w-5" strokeWidth={1.9} />
           </button>
         )}
       </div>
-      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">{T.chat_intro}</p>
+      {messages.length === 0 && (
+        <p className="mt-4 text-center text-sm leading-6 text-muted-foreground">{T.chat_intro}</p>
+      )}
 
       {messages.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-2">
@@ -4832,11 +4834,11 @@ function GeneralChat({
               key={`${message.role}-${index}`}
               className={
                 message.role === 'user'
-                  ? 'rounded-xl border border-primary/20 bg-primary/[.07] px-3.5 py-3 text-sm leading-6 text-foreground'
-                  : 'rounded-xl border border-border/70 bg-background/35 px-3.5 py-3 text-sm leading-6 text-foreground'
+                  ? 'rounded-[22px] bg-primary px-4 py-3 text-sm font-semibold leading-6 text-primary-foreground'
+                  : 'rounded-[22px] bg-[#17191c] px-4 py-3 text-sm leading-6 text-white/90'
               }
             >
-              <span className="mb-1.5 block font-mono-label text-[8px] uppercase tracking-[.16em] text-muted-foreground">
+              <span className={message.role === 'user' ? 'mb-1.5 block font-mono-label text-[8px] uppercase tracking-[.16em] text-black/50' : 'mb-1.5 block font-mono-label text-[8px] uppercase tracking-[.16em] text-white/40'}>
                 {message.role === 'user' ? T.you : T.lumen}
               </span>
               {message.audioUrl && (
@@ -4986,29 +4988,37 @@ function GeneralChat({
           <Send className="h-4 w-4" strokeWidth={1.9} />
         </button>
       </form>
+      <div className="mt-5 text-center">
+        <p className="text-sm font-semibold text-primary">{T.tagline}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{T.designed_by}</p>
+      </div>
       {callOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center bg-[#060807] px-5 pb-8 pt-14" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="panel-voice-call">
+        <div className="fixed inset-0 z-50 flex flex-col items-center bg-[#060807] px-5 pb-8 pt-14" style={{ backgroundImage: 'radial-gradient(ellipse 90% 55% at 50% 16%, rgba(163,230,53,0.14), transparent 62%)' }} dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="panel-voice-call">
           <div className="relative mt-4">
             {(isRecording || callSpeaking) && (<span className="absolute inset-0 animate-ping rounded-full bg-primary/25" />)}
-            <img src="/dabdoob-face.png" alt="Lumen X" className="relative h-40 w-40 rounded-full border-2 border-primary object-cover" />
+            <img src="/dabdoob-face.png" alt="Lumen X" className="relative h-40 w-40 rounded-full border-2 border-primary object-cover shadow-[0_0_60px_rgba(163,230,53,0.3)]" />
           </div>
-          <h3 className="mt-6 text-2xl font-bold text-white">Lumen X</h3>
-          <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.06] px-4 py-2 text-sm text-white/70">
-            {isRecording ? (<span>{T.ear_listening}</span>) : isTranscribing ? (<span>{T.transcribing}</span>) : isSending ? (<>{workingDots}<span>{T.is_working}</span></>) : callSpeaking ? (<span>{T.call_speaking}</span>) : callMuted ? (<span>{T.call_muted}</span>) : (<span>{T.call_ready}</span>)}
-          </p>
+          <div className="mt-6 rounded-2xl border border-white/10 bg-white/[.05] px-6 py-3 text-center">
+            <h3 className="text-xl font-bold leading-tight text-white">Lumen X</h3>
+            <p className="mt-1 flex items-center justify-center gap-1.5 text-sm text-white/60">
+              {isRecording ? (<span>{T.ear_listening}</span>) : isTranscribing ? (<span>{T.transcribing}</span>) : isSending ? (<>{workingDots}<span>{T.is_working}</span></>) : callSpeaking ? (<span>{T.call_speaking}</span>) : callMuted ? (<span>{T.call_muted}</span>) : (<span>{T.call_ready}</span>)}
+            </p>
+          </div>
           <div className="mt-8 w-full max-w-md flex-1 space-y-3 overflow-y-auto">
             {lastUserMsg && (
               <div className="flex justify-end">
-                <p className="max-w-[85%] rounded-2xl bg-primary px-4 py-3 text-sm font-semibold leading-6 text-primary-foreground">{lastUserMsg.displayText ?? lastUserMsg.text}</p>
+                <p className="max-w-[85%] rounded-[22px] bg-primary px-4 py-3 text-sm font-semibold leading-6 text-primary-foreground">{lastUserMsg.displayText ?? lastUserMsg.text}</p>
               </div>
             )}
             {lastAssistantMsg && (
               <div className="flex justify-start">
-                <p className="max-w-[85%] rounded-2xl bg-white/[.07] px-4 py-3 text-sm leading-6 text-white/90">{lastAssistantMsg.text}</p>
+                <p className="max-w-[85%] rounded-[22px] bg-[#17191c] px-4 py-3 text-sm leading-6 text-white/90">{lastAssistantMsg.text}</p>
               </div>
             )}
           </div>
-          <div className="mb-2 mt-6 flex items-center justify-center gap-6">
+          <p className="mt-4 text-center text-sm font-semibold text-primary">{T.tagline}</p>
+          <p className="mt-0.5 text-center text-xs text-white/40">{T.designed_by}</p>
+          <div className="mb-2 mt-4 flex items-center justify-center gap-6">
             <button type="button" onClick={toggleCallMute} data-testid="button-call-mute" aria-label={T.call_muted} aria-pressed={callMuted} className={callMuted ? 'grid h-14 w-14 place-items-center rounded-full bg-destructive text-destructive-foreground' : 'grid h-14 w-14 place-items-center rounded-full border border-white/15 bg-white/[.07] text-white'}>
               {callMuted ? <MicOff className="h-5 w-5" strokeWidth={1.9} /> : <Mic className="h-5 w-5" strokeWidth={1.9} />}
             </button>
