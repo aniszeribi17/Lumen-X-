@@ -1,7 +1,7 @@
 // The contract between the browser and our server.
 // These shapes mirror the original Lumen X API exactly — do not rename fields.
 
-export type LumenLanguage = 'ar' | 'en' | 'tr' | 'de' | 'pt' | 'ru' | 'es' | 'zh' | 'ko' | 'ja' | 'vi' | 'dz';
+export type LumenLanguage = 'ar' | 'en' | 'tr' | 'de' | 'pt' | 'ru' | 'es' | 'zh' | 'ko' | 'ja' | 'vi' | 'dz' | 'fr' | 'it' | 'nl' | 'pl' | 'uk' | 'hi' | 'ur' | 'bn' | 'id' | 'fa' | 'he' | 'sv' | 'el' | 'cs' | 'ro' | 'hu' | 'th' | 'az' | 'ms' | 'sw' | 'am' | 'no' | 'da' | 'fi' | 'sk' | 'hr' | 'sr' | 'bg' | 'lt' | 'ka' | 'hy' | 'uz' | 'kk' | 'ta' | 'te' | 'ml' | 'km' | 'my';
 
 export type LumenMode = 'read' | 'scam' | 'conversation';
 
@@ -132,6 +132,22 @@ export interface LumenEarInput {
 }
 
 /** Your Ear: fingerprint music identification plus a full listening analysis. */
+export async function transcribeAudio(audioData: string): Promise<{ transcript: string; language: LumenLanguage | null }> {
+  const response = await fetchWithRetry('/api/lumen/transcribe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ audioData }),
+  });
+  const data = (await response.json().catch(() => null)) as { transcript?: unknown; language?: unknown; error?: unknown } | null;
+  if (!response.ok) {
+    throw new Error(typeof data?.error === 'string' ? data.error : "Lumen couldn't listen to that. Try again.");
+  }
+  return {
+    transcript: typeof data?.transcript === 'string' ? data.transcript : '',
+    language: typeof data?.language === 'string' ? (data.language as LumenLanguage) : null,
+  };
+}
+
 export async function analyzeEar(input: LumenEarInput): Promise<LumenEarResult> {
   const response = await fetchWithRetry('/api/lumen/ear', {
     method: 'POST',
@@ -159,6 +175,7 @@ export interface LumenChatMessage {
   displayText?: string;
   imageData?: string;
   videoData?: string;
+  voiceLang?: string;
 }
 
 export interface LumenChatInput {

@@ -72,14 +72,14 @@ function AppTile({ href, label, testId, bg, ring, children }: { href: string; la
   );
 }
 import { analyzeInput, chatFollowUp, adviseMe, solveStudy, researchTopic,
-         analyzeImage, checkShield, generalChat, generalChatStream, chatFollowUpStream, analyzeEar
+         analyzeImage, checkShield, generalChat, generalChatStream, chatFollowUpStream, analyzeEar, transcribeAudio
        , supportChat, supportChatStream, type
 
         LumenAnalysis, type LumenChatMessage, type LumenImageRead, type LumenAdvisorRead, type LumenStudyRead, type LumenResearchResult, type LumenEarResult,
         type LumenLanguage, type LumenShieldRead
 
         , type LumenMode } from './api';
-import { UI } from './i18n';
+import { UI, uiText } from './i18n';
 
 import { prepareImageForAnalysis } from './image';
 
@@ -128,7 +128,7 @@ function Home() {
   const [imageData, setImageData] = useState<string | null>(null);
   const [imageName, setImageName] = useState('');
   const [language, setLanguage] = useState<LumenLanguage>('en');
-  const T = UI[language];
+  const T = uiText(language);
   const [analysisLanguage, setAnalysisLanguage] = useState<LumenLanguage>('en');
   const [analysis, setAnalysis] = useState<LumenAnalysis | null>(null);
   const [view, setView] = useState<'empty' | 'result' | 'error'>('empty');
@@ -408,6 +408,9 @@ function Home() {
       ja: 'ja-JP',
       vi: 'vi-VN',
       dz: 'ar-DZ',
+      fr: 'fr-FR', it: 'it-IT', nl: 'nl-NL', pl: 'pl-PL', uk: 'uk-UA', hi: 'hi-IN', ur: 'ur-PK', bn: 'bn-BD', id: 'id-ID',
+      fa: 'fa-IR', he: 'he-IL', sv: 'sv-SE', el: 'el-GR', cs: 'cs-CZ', ro: 'ro-RO', hu: 'hu-HU', th: 'th-TH', az: 'az-AZ',
+      ms: 'ms-MY', sw: 'sw-KE', am: 'am-ET', no: 'no-NO', da: 'da-DK', fi: 'fi-FI', sk: 'sk-SK', hr: 'hr-HR', sr: 'sr-RS', bg: 'bg-BG', lt: 'lt-LT', ka: 'ka-GE', hy: 'hy-AM', uz: 'uz-UZ', kk: 'kk-KZ', ta: 'ta-IN', te: 'te-IN', ml: 'ml-IN', km: 'km-KH', my: 'my-MM',
     };
     recognition.lang = langByLanguage[language];
     recognition.interimResults = false;
@@ -522,6 +525,9 @@ function Home() {
       ja: 'ja',
       vi: 'vi',
       dz: 'ar',
+      fr: 'fr', it: 'it', nl: 'nl', pl: 'pl', uk: 'uk', hi: 'hi', ur: 'ur', bn: 'bn', id: 'id',
+      fa: 'fa', he: 'he', sv: 'sv', el: 'el', cs: 'cs', ro: 'ro', hu: 'hu', th: 'th', az: 'az',
+      ms: 'ms', sw: 'sw', am: 'am', no: 'no', da: 'da', fi: 'fi', sk: 'sk', hr: 'hr', sr: 'sr', bg: 'bg', lt: 'lt', ka: 'ka', hy: 'hy', uz: 'uz', kk: 'kk', ta: 'ta', te: 'te', ml: 'ml', km: 'km', my: 'my',
     };
     const prefix = langByLanguage[analysisLanguage];
     utterance.lang = prefix;
@@ -694,7 +700,7 @@ function Home() {
     }
   };
   
-  const sendTalkVoice = async (voiceText: string, audioUrl: string) => {
+  const sendTalkVoice = async (voiceText: string, audioUrl: string, heardLang?: LumenLanguage) => {
     const text = voiceText.trim();
     if (!text || isTalking) return;
     const nextMessages: LumenChatMessage[] = [...talkMessages, { role: 'user', text, ...(audioUrl ? { audioUrl } : {}) }];
@@ -704,20 +710,20 @@ function Home() {
     const talkRequestId = ++talkRequestIdRef.current;
     let streamed = '';
     try {
-      const reply = await generalChatStream({ messages: nextMessages, language }, (chunk) => {
+      const reply = await generalChatStream({ messages: nextMessages, language: heardLang ?? language }, (chunk) => {
         if (talkRequestId !== talkRequestIdRef.current) return;
         streamed += chunk;
-        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed }]);
+        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed, ...(heardLang ? { voiceLang: heardLang } : {}) }]);
       });
       if (talkRequestId !== talkRequestIdRef.current) return;
-      setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+      setTalkMessages([...nextMessages, { role: 'assistant', text: reply, ...(heardLang ? { voiceLang: heardLang } : {}) }]);
     } catch (error) {
       if (talkRequestId !== talkRequestIdRef.current) return;
       if (!streamed) {
         try {
-          const reply = await generalChat({ messages: nextMessages, language });
+          const reply = await generalChat({ messages: nextMessages, language: heardLang ?? language });
           if (talkRequestId !== talkRequestIdRef.current) return;
-          setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+          setTalkMessages([...nextMessages, { role: 'assistant', text: reply, ...(heardLang ? { voiceLang: heardLang } : {}) }]);
         } catch (fallbackError) {
           if (talkRequestId !== talkRequestIdRef.current) return;
           setTalkError(fallbackError instanceof Error && fallbackError.message ? fallbackError.message : 'Lumen could not answer that. Check your connection and try again.');
@@ -1194,7 +1200,7 @@ function Home() {
                     {panelOpen && (
             <div className="fixed inset-0 z-50" data-testid="container-lumen-panel">
               <button type="button" aria-label="Close the panel" onClick={() => setPanelOpen(false)} className="absolute inset-0 h-full w-full cursor-default bg-black/60" />
-              <div className={`absolute top-0 flex h-full w-[86%] max-w-[340px] flex-col bg-[#0a0b0a] p-5 ${(language === 'ar' || language === 'dz') ? 'right-0 border-l border-border/70' : 'left-0 border-r border-border/70'}`} dir={(language === 'ar' || language === 'dz') ? 'rtl' : 'ltr'}>
+              <div className={`absolute top-0 flex h-full w-[86%] max-w-[340px] flex-col bg-[#0a0b0a] p-5 ${RTL_LANGS.has(language) ? 'right-0 border-l border-border/70' : 'left-0 border-r border-border/70'}`} dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'}>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2.5">
                     <span className="brand-mark grid h-9 w-9 place-items-center rounded-xl">
@@ -1318,6 +1324,44 @@ function Home() {
                             { value: 'ja', label: '日本語' },
                             { value: 'vi', label: 'Tiếng Việt' },
                             { value: 'dz', label: 'الدارجة الجزائرية' },
+                            { value: 'fr', label: 'Français' },
+                            { value: 'it', label: 'Italiano' },
+                            { value: 'nl', label: 'Nederlands' },
+                            { value: 'pl', label: 'Polski' },
+                            { value: 'uk', label: 'Українська' },
+                            { value: 'hi', label: 'हिन्दी' },
+                            { value: 'ur', label: 'اردو' },
+                            { value: 'bn', label: 'বাংলা' },
+                            { value: 'id', label: 'Bahasa Indonesia' },
+                            { value: 'fa', label: 'فارسی' },
+                            { value: 'he', label: 'עברית' },
+                            { value: 'sv', label: 'Svenska' },
+                            { value: 'el', label: 'Ελληνικά' },
+                            { value: 'cs', label: 'Čeština' },
+                            { value: 'ro', label: 'Română' },
+                            { value: 'hu', label: 'Magyar' },
+                            { value: 'th', label: 'ไทย' },
+                            { value: 'az', label: 'Azərbaycan' },
+                            { value: 'ms', label: 'Bahasa Melayu' },
+                            { value: 'sw', label: 'Kiswahili' },
+                            { value: 'am', label: 'አማርኛ' },
+                            { value: 'no', label: 'Norsk' },
+                            { value: 'da', label: 'Dansk' },
+                            { value: 'fi', label: 'Suomi' },
+                            { value: 'sk', label: 'Slovenčina' },
+                            { value: 'hr', label: 'Hrvatski' },
+                            { value: 'sr', label: 'Српски' },
+                            { value: 'bg', label: 'Български' },
+                            { value: 'lt', label: 'Lietuvių' },
+                            { value: 'ka', label: 'ქართული' },
+                            { value: 'hy', label: 'Հայերեն' },
+                            { value: 'uz', label: "O'zbek" },
+                            { value: 'kk', label: 'Қазақша' },
+                            { value: 'ta', label: 'தமிழ்' },
+                            { value: 'te', label: 'తెలుగు' },
+                            { value: 'ml', label: 'മലയാളം' },
+                            { value: 'km', label: 'ខ្មែរ' },
+                            { value: 'my', label: 'မြန်မာ' },
                           ] as { value: LumenLanguage; label: string }[]).map((option) => (
                             <button key={option.value} type="button" onClick={() => setLanguage(option.value)} data-testid={`button-settings-language-${option.value}`} aria-pressed={language === option.value} className={language === option.value ? 'block w-full rounded-lg bg-primary/15 px-3 py-2 text-left text-sm font-medium text-foreground' : 'block w-full rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground'}>
                               {option.label}
@@ -1642,7 +1686,7 @@ function Home() {
                     input={talkInput}
                     onInputChange={setTalkInput}
                     onSend={() => void sendTalk()}
-                    onSendVoice={(text, audioUrl) => void sendTalkVoice(text, audioUrl)}
+                    onSendVoice={(text, audioUrl, lang) => void sendTalkVoice(text, audioUrl, lang)}
                     onSendFile={(text, name, content) => void sendTalkFile(text, name, content)}
                     onSendImage={(text, data) => void sendTalkImage(text, data)}
                     onSendVideo={(text, data) => void sendTalkVideo(text, data)}
@@ -2047,7 +2091,7 @@ function AnalysisResult({
     }
   };
   return (
-    <div className="space-y-3" dir={(language === 'ar' || language === 'dz') ? 'rtl' : 'ltr'} data-language={language} data-testid="container-analysis-result">
+    <div className="space-y-3" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-language={language} data-testid="container-analysis-result">
       <article className="result-summary relative overflow-hidden rounded-[20px] border border-primary/25 p-5 sm:p-7">
         <div className="absolute right-5 top-5 h-14 w-14 rounded-full border border-primary/25" aria-hidden="true" />
         <div className="absolute right-8 top-8 h-8 w-8 rounded-full border border-accent/30" aria-hidden="true" />
@@ -2200,14 +2244,14 @@ function FollowUpChat({
   error: string;
   language: LumenLanguage;
 }) {
-  const T = UI[language];
+  const T = uiText(language);
   const handleChatSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onSend();
   };
 
   return (
-    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={(language === 'ar' || language === 'dz') ? 'rtl' : 'ltr'} data-testid="container-follow-up-chat">
+    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-follow-up-chat">
       <div className="flex items-center gap-2 text-accent">
         <MessageSquareText className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Follow-up</h2>
@@ -2261,7 +2305,47 @@ function FollowUpChat({
     </article>
   );
 }
-const SUPPORT_INTRO: Record<LumenLanguage, string> = {
+const SUPPORT_INTRO: Partial<Record<LumenLanguage, string>> = {
+  it: 'Uno spazio tranquillo per parlare di ciò che hai in mente. Sono un compagno di supporto dentro questa app: ti ascolto, ti aiuto a organizzare i pensieri, a separare i fatti dalle paure e a ritrovare il tuo equilibrio. Non sono un medico né un terapeuta — non faccio diagnosi né cure. Se ciò che porti ti sembra pesante o duraturo, un vero professionista è la porta giusta.',
+  nl: 'Een rustige ruimte om te praten over wat je bezighoudt. Ik ben een ondersteunende metgezel in deze app: ik luister, help je je gedachten te ordenen, feiten van angsten te scheiden en je evenwicht terug te vinden. Ik ben geen arts of therapeut — ik stel geen diagnoses en behandel niet. Als wat je draagt zwaar of blijvend voelt, is een echte professional de juiste deur.',
+  pl: 'Spokojna przestrzeń, aby porozmawiać o tym, co masz na myśli. Jestem towarzyszem wsparcia w tej aplikacji: słucham, pomagam ci uporządkować myśli, oddzielić fakty od lęków i odzyskać równowagę. Nie jestem lekarzem ani terapeutą — nie stawiam diagnoz ani nie leczę. Jeśli to, co niesiesz, wydaje się ciężkie lub trwałe, właściwymi drzwiami jest prawdziwy specjalista.',
+  uk: 'Спокійний простір, щоб поговорити про те, що в тебе на душі. Я — супутник підтримки в цьому застосунку: я слухаю, допомагаю впорядкувати думки, відокремити факти від страхів і знову знайти рівновагу. Я не лікар і не терапевт — я не ставлю діагнози і не лікую. Якщо те, що ти несеш, здається важким або тривалим, правильна двері — справжній фахівець.',
+  hi: 'अपने मन की बात करने के लिए एक शांत जगह। मैं इस ऐप के अंदर एक समर्थन साथी हूँ: मैं सुनता हूँ, आपके विचारों को व्यवस्थित करने, तथ्यों को डर से अलग करने और फिर से अपना संतुलन पाने में मदद करता हूँ। मैं डॉक्टर या चिकित्सक नहीं हूँ — मैं निदान या उपचार नहीं करता। यदि जो बोझ आप उठा रहे हैं वह भारी या स्थायी लगे, तो एक वास्तविक पेशेवर ही सही दरवाज़ा है।',
+  ur: 'اپنے ذہن کی بات کرنے کے لیے ایک پرسکون جگہ۔ میں اس ایپ کے اندر ایک معاون ساتھی ہوں: میں سنتا ہوں، آپ کے خیالات کو منظم کرنے، حقائق کو خوف سے الگ کرنے اور دوبارہ اپنا توازن پانے میں مدد کرتا ہوں۔ میں ڈاکٹر یا معالج نہیں ہوں — میں تشخیص یا علاج نہیں کرتا۔ اگر جو بوجھ آپ اٹھا رہے ہیں وہ بھاری یا دیرپا لگے، تو ایک حقیقی پیشہ ور ہی درست دروازہ ہے۔',
+  bn: 'আপনার মনের কথা বলার জন্য একটি শান্ত জায়গা। আমি এই অ্যাপের ভিতরে একজন সমর্থন সঙ্গী: আমি শুনি, আপনার চিন্তাভাবনা গুছিয়ে নিতে, ভয় থেকে তথ্য আলাদা করতে এবং আবার আপনার ভারসাম্য খুঁজে পেতে সাহায্য করি। আমি ডাক্তার বা থেরাপিস্ট নই — আমি রোগ নির্ণয় বা চিকিৎসা করি না। আপনি যা বহন করছেন তা যদি ভারী বা দীর্ঘস্থায়ী মনে হয়, একজন প্রকৃত পেশাদারই সঠিক দরজা।',
+  id: 'Ruang yang tenang untuk membicarakan apa yang ada di pikiran Anda. Saya adalah pendamping dukungan di dalam aplikasi ini: saya mendengarkan, membantu Anda menata pikiran, memisahkan fakta dari ketakutan, dan menemukan kembali keseimbangan Anda. Saya bukan dokter atau terapis — saya tidak mendiagnosis atau mengobati. Jika apa yang Anda pikul terasa berat atau menetap, seorang profesional sungguhan adalah pintu yang tepat.',
+  fa: 'فضایی آرام برای صحبت درباره آنچه در ذهن شماست. من یک همراه پشتیبان درون این برنامه‌ام: گوش می‌دهم، کمکتان می‌کنم افکارتان را مرتب کنید، واقعیت‌ها را از ترس‌ها جدا کنید و تعادلتان را دوباره پیدا کنید. من پزشک یا درمانگر نیستم — تشخیص نمی‌دهم و درمان نمی‌کنم. اگر آنچه حمل می‌کنید سنگین یا ماندگار به نظر می‌رسد، یک متخصص واقعی در درست است.',
+  he: 'מרחב רגוע לדבר על מה שמעסיק אותך. אני בן לוויה לתמיכה בתוך האפליקציה הזו: אני מקשיב, עוזר לך לארגן את המחשבות, להפריד עובדות מפחדים ולמצוא שוב את האיזון שלך. אני לא רופא ולא מטפל — אני לא מאבחן ולא מטפל. אם מה שאתה נושא מרגיש כבד או מתמשך, איש מקצוע אמיתי הוא הדלת הנכונה.',
+  sv: 'Ett lugnt utrymme för att prata om det du har på hjärtat. Jag är en stödjande följeslagare i den här appen: jag lyssnar, hjälper dig att organisera dina tankar, skilja fakta från rädslor och hitta din balans igen. Jag är ingen läkare eller terapeut — jag ställer inga diagnoser och behandlar inte. Om det du bär känns tungt eller varaktigt är en riktig professionell den rätta dörren.',
+  el: 'Ένας ήρεμος χώρος για να μιλήσεις για ό,τι έχεις στο μυαλό σου. Είμαι ένας σύντροφος υποστήριξης μέσα σε αυτή την εφαρμογή: ακούω, σε βοηθώ να οργανώσεις τις σκέψεις σου, να ξεχωρίσεις τα γεγονότα από τους φόβους και να βρεις ξανά την ισορροπία σου. Δεν είμαι γιατρός ούτε θεραπευτής — δεν κάνω διαγνώσεις ούτε θεραπείες. Αν αυτό που κουβαλάς φαίνεται βαρύ ή διαρκές, ένας πραγματικός επαγγελματίας είναι η σωστή πόρτα.',
+  cs: 'Klidný prostor, kde si můžeš promluvit o tom, co máš na mysli. Jsem podpůrný společník v této aplikaci: naslouchám, pomáhám ti uspořádat myšlenky, oddělit fakta od strachů a znovu najít rovnováhu. Nejsem lékař ani terapeut — nestanovuji diagnózy ani neléčím. Pokud to, co neseš, působí těžce nebo trvale, je správnými dveřmi skutečný odborník.',
+
+  ro: 'Un spațiu calm pentru a vorbi despre ce ai pe suflet. Sunt un companion de sprijin în această aplicație: ascult, te ajut să-ți organizezi gândurile, să separi faptele de temeri și să-ți regăsești echilibrul. Nu sunt medic sau terapeut — nu pun diagnostice și nu tratez. Dacă ceea ce porți pare greu sau de durată, un profesionist adevărat este ușa potrivită.',
+  hu: 'Nyugodt tér, ahol beszélhetsz arról, ami a fejedben jár. Támogató társ vagyok ebben az alkalmazásban: meghallgatlak, segítek rendszerezni a gondolataidat, elválasztani a tényeket a félelmektől és újra megtalálni az egyensúlyodat. Nem vagyok orvos vagy terapeuta — nem állítok fel diagnózist és nem kezelek. Ha az, amit cipelsz, nehéznek vagy tartósnak tűnik, egy valódi szakember a helyes ajtó.',
+  th: 'พื้นที่สงบสำหรับพูดคุยเกี่ยวกับสิ่งที่อยู่ในใจของคุณ ฉันเป็นเพื่อนคู่คิดด้านการสนับสนุนในแอปนี้: ฉันรับฟัง ช่วยคุณจัดระเบียบความคิด แยกข้อเท็จจริงออกจากความกลัว และค้นหาความสมดุลของคุณอีกครั้ง ฉันไม่ใช่แพทย์หรือนักบำบัด — ฉันไม่วินิจฉัยหรือรักษา หากสิ่งที่คุณแบกรับรู้สึกหนักหรือยืดเยื้อ ผู้เชี่ยวชาญตัวจริงคือประตูที่ถูกต้อง',
+  az: 'Ağlınızda olanlar haqqında danışmaq üçün sakit bir məkan. Mən bu tətbiqdə dəstək yoldaşıyam: dinləyirəm, düşüncələrinizi qaydaya salmağa, faktları qorxulardan ayırmağa və tarazlığınızı yenidən tapmağa kömək edirəm. Mən həkim və ya terapevt deyiləm — diaqnoz qoymuram və müalicə etmirəm. Daşıdığınız şey ağır və ya davamlı görünürsə, əsl peşəkar düzgün qapıdır.',
+  ms: 'Ruang yang tenang untuk membicarakan apa yang ada dalam fikiran anda. Saya adalah pendamping sokongan di dalam aplikasi ini: saya mendengar, membantu anda menyusun fikiran, memisahkan fakta daripada ketakutan, dan mencari semula keseimbangan anda. Saya bukan doktor atau ahli terapi — saya tidak mendiagnosis atau merawat. Jika apa yang anda tanggung terasa berat atau berpanjangan, seorang profesional sebenar adalah pintu yang tepat.',
+  sw: 'Nafasi tulivu ya kuzungumza juu ya kilicho akilini mwako. Mimi ni mwenza wa msaada ndani ya programu hii: ninasikiliza, ninakusaidia kupanga mawazo yako, kutenganisha ukweli na hofu, na kupata usawa wako tena. Mimi si daktari wala mtaalamu wa tiba — sitambui wala sitibu. Ikiwa unachobeba kinaonekana kizito au cha kudumu, mtaalamu halisi ndiye mlango sahihi.',
+  am: 'በአእምሮዎ ውስጥ ስላለው ነገር ለመነጋገር ጸጥ ያለ ቦታ። እኔ በዚህ መተግበሪያ ውስጥ የድጋፍ ጓደኛ ነኝ፡ እሰማለሁ፣ ሀሳቦችዎን ለማደራጀት፣ እውነታዎችን ከፍርሃት ለመለየት እና ሚዛንዎን እንደገና ለማግኘት እረዳለሁ። እኔ ሐኪም ወይም ቴራፒስት አይደለሁም — አይመረምርምም አልፈውስምም። የሚሸከሙት ነገር ከባድ ወይም ዘላቂ ሆኖ ከተሰማ፣ እውነተኛ ባለሙያ ትክክለኛው በር ነው።',
+  no: 'Et rolig rom for å snakke om det du har på hjertet. Jeg er en støttende følgesvenn i denne appen: jeg lytter, hjelper deg å organisere tankene dine, skille fakta fra frykt og finne balansen din igjen. Jeg er ingen lege eller terapeut — jeg stiller ingen diagnoser og behandler ikke. Hvis det du bærer føles tungt eller varig, er en ekte profesjonell den rette døren.',
+  da: 'Et roligt rum til at tale om det, du har på sinde. Jeg er en støttende ledsager i denne app: jeg lytter, hjælper dig med at organisere dine tanker, adskille fakta fra frygt og finde din balance igen. Jeg er ikke læge eller terapeut — jeg diagnosticerer eller behandler ikke. Hvis det, du bærer, føles tungt eller vedvarende, er en rigtig professionel den rigtige dør.',
+  fi: 'Rauhallinen tila puhua siitä, mitä sinulla on mielessäsi. Olen tukena oleva kumppani tässä sovelluksessa: kuuntelen, autan sinua järjestämään ajatuksesi, erottamaan tosiasiat peloista ja löytämään tasapainosi uudelleen. En ole lääkäri tai terapeutti — en tee diagnooseja enkä hoida. Jos kantamasi tuntuu raskaalta tai pysyvältä, oikea ovi on todellinen ammattilainen.',
+  sk: 'Pokojný priestor, kde si môžeš prehovoriť o tom, čo máš na mysli. Som podporný spoločník v tejto aplikácii: počúvam, pomáham ti usporiadať myšlienky, oddeliť fakty od strachov a znovu nájsť rovnováhu. Nie som lekár ani terapeut — nestanovujem diagnózy ani neliečim. Ak to, čo nesieš, pôsobí ťažko alebo trvalo, správnymi dverami je skutočný odborník.',
+  hr: 'Miran prostor za razgovor o onome što ti je na umu. Ja sam suputnik podrške u ovoj aplikaciji: slušam, pomažem ti organizirati misli, odvojiti činjenice od strahova i ponovno pronaći ravnotežu. Nisam liječnik ni terapeut — ne postavljam dijagnoze niti liječim. Ako se ono što nosiš čini teškim ili trajnim, pravi stručnjak su prava vrata.',
+  sr: 'Миран простор за разговор о ономе што ти је на уму. Ја сам сапутник подршке у овој апликацији: слушам, помажем ти да организујеш мисли, одвојиш чињенице од страхова и поново пронађеш равнотежу. Нисам лекар ни терапеут — не постављам дијагнозе нити лечим. Ако се оно што носиш чини тешким или трајним, прави стручњак су права врата.',
+
+  bg: 'Спокойно пространство, където да говориш за това, което ти е на ума. Аз съм спътник за подкрепа в това приложение: слушам, помагам ти да подредиш мислите си, да отделиш фактите от страховете и отново да намериш равновесието си. Не съм лекар или терапевт — не поставям диагнози и не лекувам. Ако това, което носиш, изглежда тежко или трайно, истинският специалист е правилната врата.',
+  lt: 'Rami erdvė pasikalbėti apie tai, kas tau rūpi. Esu palaikymo palydovas šioje programėlėje: klausausi, padedu tau sutvarkyti mintis, atskirti faktus nuo baimių ir vėl rasti pusiausvyrą. Nesu gydytojas ar terapeutas — nenustatau diagnozių ir negydau. Jei tai, ką neši, atrodo sunku ar ilgalaikis, tikras specialistas yra teisingos durys.',
+  ka: 'მშვიდი სივრცე იმაზე სასაუბროდ, რაც გულში გაქვთ. მე ამ აპლიკაციაში მხარდაჭერის თანამგზავრი ვარ: ვუსმენ, გეხმარებით აზრების დალაგებაში, ფაქტების შიშებისგან გამიჯვნასა და წონასწორობის ხელახლა პოვნაში. მე არ ვარ ექიმი ან თერაპევტი — დიაგნოზს არ ვსვამ და არ ვმკურნალობ. თუ ის, რასაც ატარებთ, მძიმე ან ხანგრძლივი გეჩვენებათ, ნამდვილი პროფესიონალი სწორი კარია.',
+  hy: 'Հանգիստ տարածք՝ խոսելու այն մասին, ինչ ունեք ձեր մտքում։ Ես այս հավելվածում աջակցության ուղեկից եմ՝ լսում եմ, օգնում եմ կազմակերպել ձեր մտքերը, առանձնացնել փաստերը վախերից և կրկին գտնել ձեր հավասարակշռությունը։ Ես բժիշկ կամ թերապևտ չեմ՝ չեմ ախտորոշում և չեմ բուժում։ Եթե այն, ինչ կրում եք, ծանր կամ տևական է թվում, իսկական մասնագետն է ճիշտ դուռը։',
+  uz: 'Aqlingizdagi narsalar haqida gaplashish uchun tinch makon. Men ushbu ilovada qo\'llab-quvvatlash hamrohiman: tinglayman, fikrlaringizni tartibga solishga, faktlarni qo\'rquvlardan ajratishga va muvozanatingizni qayta topishga yordam beraman. Men shifokor yoki terapevt emasman — tashxis qo\'ymayman va davolamayman. Ko\'tarib yurganingiz og\'ir yoki uzoq davom etadigan bo\'lib tuyulsa, haqiqiy mutaxassis to\'g\'ri eshikdir.',
+  kk: 'Ойыңыздағы нәрсе туралы сөйлесуге арналған тыныш кеңістік. Мен осы қолданбадағы қолдау серігімін: тыңдаймын, ойларыңызды реттеуге, фактілерді қорқыныштардан бөлуге және тепе-теңдігіңізді қайта табуға көмектесемін. Мен дәрігер де, терапевт те емеспін — диагноз қоймаймын және емдемеймін. Көтеріп жүргеніңіз ауыр немесе ұзақ болып көрінсе, нағыз маман — дұрыс есік.',
+  ta: 'உங்கள் மனதில் உள்ளதைப் பற்றி பேசுவதற்கான அமைதியான இடம். நான் இந்த ஆப்ஸில் உள்ள ஆதரவு துணை: நான் கேட்கிறேன், உங்கள் எண்ணங்களை ஒழுங்கமைக்க, உண்மைகளை பயங்களிலிருந்து பிரிக்க மற்றும் உங்கள் சமநிலையை மீண்டும் கண்டுபிடிக்க உதவுகிறேன். நான் மருத்துவர் அல்லது சிகிச்சையாளர் அல்ல — நான் நோயறிதல் அல்லது சிகிச்சை செய்வதில்லை. நீங்கள் சுமப்பது கனமாகவோ அல்லது நீடித்ததாகவோ உணர்ந்தால், உண்மையான நிபுணர் சரியான கதவு.',
+  te: 'మీ మనసులో ఉన్నదాని గురించి మాట్లాడటానికి ప్రశాంతమైన స్థలం. నేను ఈ యాప్‌లో మద్దతు సహచరుడిని: నేను వింటాను, మీ ఆలోచనలను నిర్వహించడానికి, వాస్తవాలను భయాల నుండి వేరు చేయడానికి మరియు మీ సమతుల్యతను మళ్లీ కనుగొనడానికి సహాయం చేస్తాను. నేను వైద్యుడిని లేదా చికిత్సకుడిని కాదు — నేను నిర్ధారణ చేయను లేదా చికిత్స చేయను. మీరు మోస్తున్నది భారంగా లేదా శాశ్వతంగా అనిపిస్తే, నిజమైన నిపుణుడు సరైన ద్వారం.',
+  ml: 'നിങ്ങളുടെ മനസ്സിലുള്ളതിനെക്കുറിച്ച് സംസാരിക്കാനുള്ള ശാന്തമായ ഇടം. ഞാൻ ഈ ആപ്പിനുള്ളിലെ ഒരു പിന്തുണാ കൂട്ടാളിയാണ്: ഞാൻ കേൾക്കുന്നു, നിങ്ങളുടെ ചിന്തകൾ ക്രമീകരിക്കാനും വസ്തുതകളെ ഭയങ്ങളിൽ നിന്ന് വേർതിരിക്കാനും നിങ്ങളുടെ സന്തുലിതാവസ്ഥ വീണ്ടും കണ്ടെത്താനും സഹായിക്കുന്നു. ഞാൻ ഒരു ഡോക്ടറോ തെറാപ്പിസ്റ്റോ അല്ല — ഞാൻ രോഗനിർണയം നടത്തുകയോ ചികിത്സിക്കുകയോ ചെയ്യുന്നില്ല. നിങ്ങൾ ചുമക്കുന്നത് ഭാരമുള്ളതോ നീണ്ടുനിൽക്കുന്നതോ ആയി തോന്നുന്നുവെങ്കിൽ, ഒരു യഥാർത്ഥ പ്രൊഫഷണലാണ് ശരിയായ വാതിൽ.',
+  km: 'ទីកន្លែងស្ងប់ស្ងាត់ដើម្បីនិយាយអំពីអ្វីដែលនៅក្នុងចិត្តរបស់អ្នក។ ខ្ញុំជាដៃគូគាំទ្រនៅក្នុងកម្មវិធីនេះ៖ ខ្ញុំស្តាប់ ជួយអ្នករៀបចំគំនិតរបស់អ្នក បំបែកការពិតពីការភ័យខ្លាច និងស្វែងរកតុល្យភាពរបស់អ្នកម្តងទៀត។ ខ្ញុំមិនមែនជាវេជ្ជបណ្ឌិត ឬអ្នកព្យាបាលទេ — ខ្ញុំមិនធ្វើរោគវិនិច្ឆ័យ ឬព្យាបាលទេ។ ប្រសិនបើអ្វីដែលអ្នកកំពុងផ្ទុកមានអារម្មណ៍ថាធ្ងន់ ឬយូរអង្វែង អ្នកជំនាញពិតប្រាកដគឺជាទ្វារត្រឹមត្រូវ។',
+  my: 'သင့်စိတ်ထဲမှာ ရှိတာကို ပြောဖို့ အေးချမ်းတဲ့ နေရာတစ်ခု။ ကျွန်ုပ်သည် ဤအက်ပ်အတွင်းရှိ ပံ့ပိုးမှု အဖော်တစ်ဦးဖြစ်သည်- ကျွန်ုပ် နားထောင်ပါသည်၊ သင့်အတွေးများကို စနစ်တကျ စီစဉ်ရန်၊ အချက်အလက်များကို ကြောက်ရွံ့မှုများနှင့် ခွဲခြားရန်၊ သင့်ဟန်ချက်ကို ပြန်လည်ရှာဖွေရန် ကူညီပါသည်။ ကျွန်ုပ်သည် ဆရာဝန် သို့မဟုတ် ကုထုံးပညာရှင် မဟုတ်ပါ — ကျွန်ုပ် ရောဂါရှာဖွေခြင်း သို့မဟုတ် ကုသခြင်း မပြုလုပ်ပါ။ သင် သယ်ဆောင်နေသောအရာသည် လေးလံသော သို့မဟုတ် ကြာရှည်ခံသည်ဟု ခံစားရပါက၊ စစ်မှန်သော ပညာရှင်တစ်ဦးသည် မှန်ကန်သော တံခါးဖြစ်သည်။',
+
   ar: 'هذه مساحة هادئة للكلام على ما بداخلك. أنا مساعد دعم داخل التطبيق: أسمعك، وأساعدك ترتب أفكارك وتفرق بين الحقائق والمخاوف، وترجع لتوازنك. أنا لست طبيباً ولا معالجاً، ولا أشخّص ولا أعالج — وإذا كان ما تمر به ثقيلاً أو مستمراً، فالمختص الحقيقي هو الباب الصحيح.',
   en: 'A calm space to talk through what is on your mind. I am a support companion inside this app: I listen, help you organize your thoughts, separate facts from fears, and find your balance again. I am not a doctor or a therapist — I do not diagnose or treat. If what you are carrying feels heavy or lasting, a real professional is the right door.',
   tr: 'Zihnindekileri konuşmak için sakin bir alan. Ben bu uygulamanın içindeki bir destek arkadaşıyım: seni dinlerim, düşüncelerini düzenlemene, gerçekleri korkulardan ayırmana ve dengeni yeniden bulmana yardım ederim. Doktor ya da terapist değilim; tanı koymam, tedavi önermem. Taşıdığın şey ağır ya da kalıcı geliyorsa, doğru kapı gerçek bir uzmandır.',
@@ -2269,6 +2353,7 @@ const SUPPORT_INTRO: Record<LumenLanguage, string> = {
   pt: 'Um espaço calmo para falar do que vai na sua mente. Sou um companheiro de apoio dentro desta aplicação: ouço-o, ajudo-o a organizar os pensamentos, a separar factos de medos e a reencontrar o equilíbrio. Não sou médico nem terapeuta — não faço diagnósticos nem tratamentos. Se o que carrega parecer pesado ou duradouro, um profissional a sério é a porta certa.',
   ru: 'Спокойное пространство, чтобы поговорить о том, что у вас на душе. Я — помощник поддержки внутри этого приложения: я слушаю, помогаю упорядочить мысли, отделить факты от страхов и снова найти равновесие. Я не врач и не терапевт — я не ставлю диагнозы и не лечу. Если то, что вы несёте, кажется тяжёлым или длительным, правильная дверь — настоящий специалист.',
   es: 'Un espacio tranquilo para hablar de lo que tienes en mente. Soy un compañero de apoyo dentro de esta aplicación: te escucho, te ayudo a organizar tus pensamientos, a separar los hechos de los miedos y a recuperar tu equilibrio. No soy médico ni terapeuta: no diagnostico ni trato. Si lo que llevas te parece pesado o duradero, la puerta correcta es un profesional de verdad.',
+  fr: "Un espace calme pour parler de ce qui vous préoccupe. Je suis un compagnon de soutien dans cette application : je vous écoute, je vous aide à organiser vos pensées, à séparer les faits des peurs et à retrouver votre équilibre. Je ne suis ni médecin ni thérapeute — je ne diagnostique ni ne traite. Si ce que vous portez semble lourd ou durable, un vrai professionnel est la bonne porte.",
   zh: '一个可以平静谈谈心事的空间。我是这个应用里的支持伙伴：我倾听你，帮助你整理思绪，把事实和恐惧分开，重新找回平衡。我不是医生，也不是治疗师——我不做诊断，也不提供治疗。如果你背负的东西让你觉得沉重或持续很久，真正的专业人士才是正确的门。',
   ko: '마음에 있는 이야기를 차분히 나눌 수 있는 공간입니다. 저는 이 앱 안의 지원 동반자입니다: 당신의 이야기를 듣고, 생각을 정리하고, 사실과 두려움을 구분하고, 다시 균형을 찾도록 돕습니다. 저는 의사도 치료사도 아닙니다 — 진단하거나 치료하지 않습니다. 짊어진 것이 무겁거나 오래 지속된다고 느껴진다면, 진짜 전문가가 올바른 문입니다.',
   ja: '心にあることを落ち着いて話せる場所です。私はこのアプリ内のサポートパートナーです：あなたの話を聞き、考えを整理し、事実と不安を分け、バランスを取り戻すお手伝いをします。私は医師でもセラピストでもありません——診断も治療もしません。抱えているものが重く、長く続くと感じるなら、本当の専門家が正しい扉です。',
@@ -2303,12 +2388,12 @@ function StudyDoor({
   onAnalyze: () => void;
   language: LumenLanguage;
 }) {
-  const T = UI[language];
+  const T = uiText(language);
   const studyFileRef = useRef<HTMLInputElement>(null);
   const [followUp, setFollowUp] = useState('');
 
   return (
-    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={(language === 'ar' || language === 'dz') ? 'rtl' : 'ltr'} data-testid="container-study-door">
+    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-study-door">
       <div className="flex items-center gap-2 text-accent">
         <GraduationCap className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your study</h2>
@@ -2445,9 +2530,9 @@ function ResearchDoor({
   onAnalyze: () => void;
   language: LumenLanguage;
 }) {
-  const T = UI[language];
+  const T = uiText(language);
   return (
-    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={(language === 'ar' || language === 'dz') ? 'rtl' : 'ltr'} data-testid="container-research-door">
+    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-research-door">
       <div className="flex items-center gap-2 text-accent">
         <Search className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your research</h2>
@@ -2559,7 +2644,7 @@ async function shareEarCard(result: LumenEarResult, language: LumenLanguage): Pr
   ctx.fillText('L U M E N   X', cx, 462);
   ctx.fillStyle = '#6ee7b7';
   ctx.font = '600 34px system-ui, sans-serif';
-  ctx.fillText(UI[language].nav_ear, cx, 516);
+  ctx.fillText(uiText(language).nav_ear, cx, 516);
   ctx.fillStyle = 'rgba(163,230,53,0.5)';
   ctx.fillRect(cx - 60, 552, 120, 3);
   ctx.textAlign = 'left';
@@ -2605,7 +2690,7 @@ async function shareEarCard(result: LumenEarResult, language: LumenLanguage): Pr
   ctx.fillText('lumen-x.onrender.com', cx, H - 106);
   ctx.fillStyle = 'rgba(244,247,242,0.38)';
   ctx.font = '400 25px system-ui, sans-serif';
-  ctx.fillText(UI[language].designed_by, cx, H - 60);
+  ctx.fillText(uiText(language).designed_by, cx, H - 60);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) return;
   const file = new File([blob], 'lumen-x-ear-result.png', { type: 'image/png' });
@@ -2647,13 +2732,13 @@ function EarDoor({
   onAnalyze: () => void;
   language: LumenLanguage;
 }) {
-  const T = UI[language];
+  const T = uiText(language);
   const earFileRef = useRef<HTMLInputElement>(null);
   const isVideo = typeof audioData === 'string' && audioData.startsWith('data:video');
   const analysis = result?.analysis;
 
   return (
-    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={(language === 'ar' || language === 'dz') ? 'rtl' : 'ltr'} data-testid="container-ear-door">
+    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-ear-door">
       <div className="flex items-center gap-2 text-accent">
         <Ear className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your ear</h2>
@@ -2766,9 +2851,9 @@ function AdvisorDoor({
   onAnalyze: () => void;
   language: LumenLanguage;
 }) {
-  const T = UI[language];
+  const T = uiText(language);
   return (
-    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={(language === 'ar' || language === 'dz') ? 'rtl' : 'ltr'} data-testid="container-advisor-door">
+    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-advisor-door">
       <div className="flex items-center gap-2 text-accent">
         <Compass className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your genius advisor</h2>
@@ -2871,11 +2956,11 @@ function ShieldDoor({
   onAnalyze: () => void;
   language: LumenLanguage;
 }) {
-  const T = UI[language];
+  const T = uiText(language);
   const shieldFileRef = useRef<HTMLInputElement>(null);
 
   return (
-    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={(language === 'ar' || language === 'dz') ? 'rtl' : 'ltr'} data-testid="container-shield-door">
+    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-shield-door">
       <div className="flex items-center gap-2 text-accent">
         <ShieldAlert className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your shield</h2>
@@ -3001,11 +3086,11 @@ function ShieldDoor({
   onAnalyze: () => void;
   language: LumenLanguage;
 }) {
-  const T = UI[language];
+  const T = uiText(language);
   const doorFileRef = useRef<HTMLInputElement>(null);
 
   return (
-    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={(language === 'ar' || language === 'dz') ? 'rtl' : 'ltr'} data-testid="container-image-door">
+    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-image-door">
       <div className="flex items-center gap-2 text-accent">
         <ScanEye className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your image</h2>
@@ -3086,14 +3171,22 @@ function ShieldDoor({
   );
 }
 
+const RTL_LANGS = new Set<LumenLanguage>(['ar', 'dz', 'fa', 'ur', 'he']);
+
 const VOICE_PREFIX: Record<LumenLanguage, string> = {
   ar: 'ar', en: 'en', tr: 'tr', de: 'de', pt: 'pt', ru: 'ru',
   es: 'es', zh: 'zh', ko: 'ko', ja: 'ja', vi: 'vi', dz: 'ar',
+  fr: 'fr', it: 'it', nl: 'nl', pl: 'pl', uk: 'uk', hi: 'hi', ur: 'ur', bn: 'bn', id: 'id',
+  fa: 'fa', he: 'he', sv: 'sv', el: 'el', cs: 'cs', ro: 'ro', hu: 'hu', th: 'th', az: 'az',
+  ms: 'ms', sw: 'sw', am: 'am', no: 'no', da: 'da', fi: 'fi', sk: 'sk', hr: 'hr', sr: 'sr', bg: 'bg', lt: 'lt', ka: 'ka', hy: 'hy', uz: 'uz', kk: 'kk', ta: 'ta', te: 'te', ml: 'ml', km: 'km', my: 'my',
 };
 
 const VOICE_LOCALE: Record<LumenLanguage, string> = {
   ar: 'ar-DZ', en: 'en-US', tr: 'tr-TR', de: 'de-DE', pt: 'pt-PT', ru: 'ru-RU',
   es: 'es-ES', zh: 'zh-CN', ko: 'ko-KR', ja: 'ja-JP', vi: 'vi-VN', dz: 'ar-DZ',
+  fr: 'fr-FR', it: 'it-IT', nl: 'nl-NL', pl: 'pl-PL', uk: 'uk-UA', hi: 'hi-IN', ur: 'ur-PK', bn: 'bn-BD', id: 'id-ID',
+  fa: 'fa-IR', he: 'he-IL', sv: 'sv-SE', el: 'el-GR', cs: 'cs-CZ', ro: 'ro-RO', hu: 'hu-HU', th: 'th-TH', az: 'az-AZ',
+  ms: 'ms-MY', sw: 'sw-KE', am: 'am-ET', no: 'no-NO', da: 'da-DK', fi: 'fi-FI', sk: 'sk-SK', hr: 'hr-HR', sr: 'sr-RS', bg: 'bg-BG', lt: 'lt-LT', ka: 'ka-GE', hy: 'hy-AM', uz: 'uz-UZ', kk: 'kk-KZ', ta: 'ta-IN', te: 'te-IN', ml: 'ml-IN', km: 'km-KH', my: 'my-MM',
 };
 
 const VOICE_SAMPLE: Record<LumenLanguage, string> = {
@@ -3109,6 +3202,44 @@ const VOICE_SAMPLE: Record<LumenLanguage, string> = {
   ko: '안녕하세요, 저는 Lumen입니다. 도와드리러 왔습니다.',
   ja: 'こんにちは、Lumenです。お手伝いします。',
   vi: 'Xin chào, tôi là Lumen. Tôi ở đây để giúp bạn.',
+  fr: 'Bonjour, je suis Lumen. Je suis là pour vous aider.',
+  it: 'Ciao, sono Lumen. Sono qui per aiutarti.',
+  nl: 'Hallo, ik ben Lumen. Ik ben hier om je te helpen.',
+  pl: 'Cześć, jestem Lumen. Jestem tu, aby ci pomóc.',
+  uk: 'Привіт, я Люмен. Я тут, щоб тобі допомогти.',
+  hi: 'नमस्ते, मैं Lumen हूँ। मैं आपकी मदद के लिए यहाँ हूँ।',
+  ur: 'ہیلو، میں Lumen ہوں۔ میں آپ کی مدد کے لیے حاضر ہوں۔',
+  bn: 'হ্যালো, আমি Lumen। আমি আপনাকে সাহায্য করতে এসেছি।',
+  id: 'Halo, saya Lumen. Saya di sini untuk membantu Anda.',
+  fa: 'سلام، من Lumen هستم. من اینجا هستم تا به شما کمک کنم.',
+  he: 'שלום, אני Lumen. אני כאן כדי לעזור לך.',
+  sv: 'Hej, jag är Lumen. Jag är här för att hjälpa dig.',
+  el: 'Γεια σας, είμαι ο Lumen. Είμαι εδώ για να σας βοηθήσω.',
+  cs: 'Ahoj, jsem Lumen. Jsem tu, abych ti pomohl.',
+  ro: 'Salut, sunt Lumen. Sunt aici să te ajut.',
+  hu: 'Szia, Lumen vagyok. Azért vagyok itt, hogy segítsek.',
+  th: 'สวัสดี ฉันคือ Lumen ฉันอยู่ที่นี่เพื่อช่วยคุณ',
+  az: 'Salam, mən Lumen. Mən sizə kömək etmək üçün buradayam.',
+  ms: 'Halo, saya Lumen. Saya di sini untuk membantu anda.',
+  sw: 'Habari, mimi ni Lumen. Niko hapa kukusaidia.',
+  am: 'ሰላም፣ እኔ Lumen ነኝ። እርስዎን ለመርዳት እዚህ አለሁ።',
+  no: 'Hei, jeg er Lumen. Jeg er her for å hjelpe deg.',
+  da: 'Hej, jeg er Lumen. Jeg er her for at hjælpe dig.',
+  fi: 'Hei, olen Lumen. Olen täällä auttaakseni sinua.',
+  sk: 'Ahoj, som Lumen. Som tu, aby som ti pomohol.',
+  hr: 'Bok, ja sam Lumen. Ovdje sam da ti pomognem.',
+  sr: 'Здраво, ја сам Лумен. Овде сам да ти помогнем.',
+  bg: 'Здравей, аз съм Люмен. Тук съм, за да ти помогна.',
+  lt: 'Labas, aš esu Lumen. Esu čia, kad tau padėčiau.',
+  ka: 'გამარჯობა, მე ვარ Lumen. მე აქ ვარ, რომ დაგეხმაროთ.',
+  hy: 'Բարև, ես Lumen-ն եմ։ Ես այստեղ եմ ձեզ օգնելու համար։',
+  uz: 'Salom, men Lumen. Men sizga yordam berish uchun shu yerdaman.',
+  kk: 'Сәлем, мен Люменмін. Мен сізге көмектесу үшін осындамын.',
+  ta: 'வணக்கம், நான் Lumen. உங்களுக்கு உதவ நான் இங்கே இருக்கிறேன்.',
+  te: 'హలో, నేను Lumen. మీకు సహాయం చేయడానికి నేను ఇక్కడ ఉన్నాను.',
+  ml: 'ഹലോ, ഞാൻ Lumen ആണ്. നിങ്ങളെ സഹായിക്കാൻ ഞാൻ ഇവിടെയുണ്ട്.',
+  km: 'សួស្តី ខ្ញុំគឺ Lumen។ ខ្ញុំនៅទីនេះដើម្បីជួយអ្នក។',
+  my: 'မင်္ဂလာပါ၊ ကျွန်တော်က Lumen ပါ။ သင့်ကိုကူညီဖို့ ကျွန်တော်ဒီမှာရှိပါတယ်။',
 };
 
 const FEMALE_HINTS = ['female', 'woman', 'zira', 'samantha', 'kate', 'serena', 'moira', 'fiona', 'amelie', 'anna', 'katja', 'luciana', 'filiz'];
@@ -3119,6 +3250,28 @@ function voiceGenderGuess(name: string): 'Female' | 'Male' | '' {
   if (FEMALE_HINTS.some((h) => n.includes(h))) return 'Female';
   if (MALE_HINTS.some((h) => n.includes(h))) return 'Male';
   return '';
+}
+
+function detectTextLang(text: string): LumenLanguage | null {
+  if (/[\u3040-\u30ff]/.test(text)) return 'ja';
+  if (/[\u4e00-\u9fff]/.test(text)) return 'zh';
+  if (/[\uac00-\ud7af]/.test(text)) return 'ko';
+  if (/[\u0590-\u05ff]/.test(text)) return 'he';
+  if (/[\u0900-\u097f]/.test(text)) return 'hi';
+  if (/[\u0980-\u09ff]/.test(text)) return 'bn';
+  if (/[\u0e00-\u0e7f]/.test(text)) return 'th';
+  if (/[\u0370-\u03ff]/.test(text)) return 'el';
+  if (/[\u0400-\u04ff]/.test(text)) return 'ru';
+  if (/[\u1200-\u137f]/.test(text)) return 'am';
+  if (/[\u10a0-\u10ff]/.test(text)) return 'ka';
+  if (/[\u0530-\u058f]/.test(text)) return 'hy';
+  if (/[\u0b80-\u0bff]/.test(text)) return 'ta';
+  if (/[\u0c00-\u0c7f]/.test(text)) return 'te';
+  if (/[\u0d00-\u0d7f]/.test(text)) return 'ml';
+  if (/[\u1780-\u17ff]/.test(text)) return 'km';
+  if (/[\u1000-\u109f]/.test(text)) return 'my';
+  if (/[\u0600-\u06ff]/.test(text)) return 'ar';
+  return null;
 }
 
 function resolveSpeakVoice(language: LumenLanguage): SpeechSynthesisVoice | null {
@@ -3282,7 +3435,7 @@ async function shareAnswerAsImage(text: string, language: LumenLanguage): Promis
   ctx.fillText('L U M E N   X', cx, 382);
   ctx.fillStyle = 'rgba(244,247,242,0.55)';
   ctx.font = '400 30px system-ui, sans-serif';
-  ctx.fillText(UI[language].tagline, cx, 432);
+  ctx.fillText(uiText(language).tagline, cx, 432);
   ctx.fillStyle = 'rgba(163,230,53,0.5)';
   ctx.fillRect(cx - 60, 474, 120, 3);
   const body = text.length > 640 ? text.slice(0, 640).trimEnd() + '…' : text;
@@ -3296,7 +3449,7 @@ async function shareAnswerAsImage(text: string, language: LumenLanguage): Promis
   ctx.fillText('lumen-x.onrender.com', cx, H - 106);
   ctx.fillStyle = 'rgba(244,247,242,0.38)';
   ctx.font = '400 25px system-ui, sans-serif';
-  ctx.fillText(UI[language].designed_by, cx, H - 60);
+  ctx.fillText(uiText(language).designed_by, cx, H - 60);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) return;
   const file = new File([blob], 'lumen-x-answer.png', { type: 'image/png' });
@@ -3390,7 +3543,7 @@ function GeneralChat({
   input: string;
   onInputChange: (value: string) => void;
   onSend: () => void;
-  onSendVoice: (text: string, audioUrl: string) => void;
+  onSendVoice: (text: string, audioUrl: string, lang?: LumenLanguage) => void;
   onSendFile: (text: string, fileName: string, fileText: string) => void;
   onSendImage: (text: string, imageData: string) => void;
   onSendVideo: (text: string, videoData: string) => void;
@@ -3399,7 +3552,7 @@ function GeneralChat({
   error: string;
   language: LumenLanguage;
 }) {
-  const T = UI[language];
+  const T = uiText(language);
   const handleTalkSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pendingFile) {
@@ -3421,6 +3574,7 @@ function GeneralChat({
   };
 
   const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -3573,10 +3727,32 @@ function GeneralChat({
         streamRef.current = null;
         const blob = new Blob(chunksRef.current, { type: recorder?.mimeType || 'audio/webm' });
         const url = URL.createObjectURL(blob);
-        window.setTimeout(() => {
+        setIsTranscribing(true);
+        const reader = new FileReader();
+        reader.onload = async () => {
+          let sent = false;
+          try {
+            if (typeof reader.result === 'string') {
+              const heard = await transcribeAudio(reader.result);
+              if (heard.transcript) {
+                onSendVoice(heard.transcript, url, heard.language ?? undefined);
+                sent = true;
+              }
+            }
+          } catch { /* fall back to the browser transcript below */ }
+          if (!sent) {
+            const text = transcriptRef.current.trim();
+            if (text) onSendVoice(text, url);
+            else setFileError(T.voice_fail);
+          }
+          setIsTranscribing(false);
+        };
+        reader.onerror = () => {
           const text = transcriptRef.current.trim();
           if (text) onSendVoice(text, url);
-        }, 400);
+          setIsTranscribing(false);
+        };
+        reader.readAsDataURL(blob);
       };
       recorder.start();
     } catch {
@@ -3621,10 +3797,20 @@ function GeneralChat({
       return;
     }
     window.speechSynthesis.cancel();
+    const tagged = messages[index]?.voiceLang;
+    const detected = detectTextLang(text);
+    const spokenLang: LumenLanguage =
+      tagged && tagged in VOICE_LOCALE
+        ? (tagged as LumenLanguage)
+        : detected === 'ar' && (language === 'ar' || language === 'dz' || language === 'fa' || language === 'ur')
+          ? language
+          : detected === 'ru' && (language === 'ru' || language === 'uk')
+            ? language
+            : (detected ?? language);
     const utterance = new SpeechSynthesisUtterance(text);
-    const voice = resolveSpeakVoice(language);
+    const voice = resolveSpeakVoice(spokenLang);
     if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
-    else utterance.lang = VOICE_LOCALE[language];
+    else utterance.lang = VOICE_LOCALE[spokenLang];
     utterance.onend = () => setSpeakingIndex(null);
     utterance.onerror = () => setSpeakingIndex(null);
     setSpeakingIndex(index);
@@ -3632,7 +3818,7 @@ function GeneralChat({
   };
 
   return (
-    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={(language === 'ar' || language === 'dz') ? 'rtl' : 'ltr'} data-testid="container-general-chat">
+    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-general-chat">
       <div className="flex items-center gap-2 text-accent">
         <MessageSquareText className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your chat</h2>
@@ -3737,6 +3923,10 @@ function GeneralChat({
         <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">{T.reading_file}</p>
       )}
 
+      {isTranscribing && (
+        <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">{T.transcribing}</p>
+      )}
+
       {fileError && (
         <p className="mt-4 text-sm leading-6 text-destructive" role="alert">{fileError}</p>
       )}
@@ -3826,19 +4016,19 @@ function GeneralChat({
   error: string;
   language: LumenLanguage;
 }) {
-  const T = UI[language];
+  const T = uiText(language);
   const handleSupportSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onSend();
   };
 
   return (
-    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={(language === 'ar' || language === 'dz') ? 'rtl' : 'ltr'} data-testid="container-support-chat">
+    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-support-chat">
       <div className="flex items-center gap-2 text-accent">
         <Heart className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">A calmer space</h2>
       </div>
-      <p className="mt-3 text-sm leading-6 text-muted-foreground">{SUPPORT_INTRO[language]}</p>
+      <p className="mt-3 text-sm leading-6 text-muted-foreground">{SUPPORT_INTRO[language] ?? SUPPORT_INTRO.en}</p>
 
       {messages.length > 0 && (
         <div className="mt-5 space-y-2.5" data-testid="list-support-messages">
