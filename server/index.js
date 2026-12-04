@@ -1463,8 +1463,13 @@ app.post('/api/lumen/general-chat', async (req, res) => {
     };
   });
 
+  const memoryNote = typeof body.memory === 'string' && body.memory.trim()
+    ? `\n\nFacts the user asked you to remember about them, written by the user in Settings. Use them naturally when relevant, and never recite them back unasked:\n${body.memory.trim().slice(0, 1500)}`
+    : '';
+  const systemText = buildGeneralSystemPrompt(LANGUAGE_LABELS[language]) + memoryNote;
+
   if (!lastImage && !lastVideo && wantsFreshInfo(messages[messages.length - 1].text)) {
-    const grounded = await groundedChatReply(apiKey, buildGeneralSystemPrompt(LANGUAGE_LABELS[language]), contents);
+    const grounded = await groundedChatReply(apiKey, systemText, contents);
     if (grounded) {
       if (body.stream === true) {
         res.writeHead(200, {
@@ -1482,12 +1487,12 @@ app.post('/api/lumen/general-chat', async (req, res) => {
   }
 
   if (body.stream === true) {
-    return streamChatReply(res, apiKey, buildGeneralSystemPrompt(LANGUAGE_LABELS[language]), contents);
+    return streamChatReply(res, apiKey, systemText, contents);
   }
 
   try {
     const text = await raceTextProviders({
-      systemText: buildGeneralSystemPrompt(LANGUAGE_LABELS[language]),
+      systemText,
       contents,
       maxTokens: 2048,
     });
