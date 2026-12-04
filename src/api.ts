@@ -175,6 +175,8 @@ export interface LumenChatMessage {
   displayText?: string;
   imageData?: string;
   videoData?: string;
+  artUrl?: string;
+  artPrompt?: string;
   voiceLang?: string;
 }
 
@@ -550,4 +552,26 @@ export async function supportChatStream(input: LumenSupportInput, onChunk: (text
 /** General chat with the reply written live, chunk by chunk. */
 export async function generalChatStream(input: LumenGeneralInput, onChunk: (text: string) => void): Promise<string> {
   return streamRequest('/api/lumen/general-chat', input, onChunk);
+}
+
+
+export interface LumenNewsItem {
+  title: string;
+  link: string;
+  source: string;
+  publishedAt: string;
+}
+
+export interface LumenNewsResult {
+  items: LumenNewsItem[];
+  briefing: string;
+}
+
+export async function fetchNews(topic: string, language: LumenLanguage): Promise<LumenNewsResult> {
+  const response = await fetch(`/api/lumen/news?topic=${encodeURIComponent(topic)}&language=${encodeURIComponent(language)}`);
+  const data = (await response.json().catch(() => null)) as { error?: string } | null;
+  if (!response.ok) {
+    throw new Error(data?.error || 'News could not be loaded. Try again.');
+  }
+  return data as unknown as LumenNewsResult;
 }
