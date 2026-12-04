@@ -16,7 +16,8 @@ import fs from 'node:fs';
 const app = express();
 const PORT = process.env.PORT || 3000;
 const GEMINI_MODEL = 'gemini-3.6-flash';
-const LANGUAGE_LABELS = { ar: 'Arabic', en: 'English', tr: 'Turkish', de: 'German', pt: 'Portuguese', ru: 'Russian', es: 'Spanish', zh: 'Chinese', ko: 'Korean', ja: 'Japanese', vi: 'Vietnamese', dz: 'Algerian dialect (Darija)' };
+const LANGUAGE_LABELS = { ar: 'Arabic', en: 'English', tr: 'Turkish', de: 'German', pt: 'Portuguese', ru: 'Russian', es: 'Spanish', zh: 'Chinese', ko: 'Korean', ja: 'Japanese', vi: 'Vietnamese', dz: 'Algerian dialect (Darija)', fr: 'French', it: 'Italian', nl: 'Dutch', pl: 'Polish', uk: 'Ukrainian', hi: 'Hindi', ur: 'Urdu', bn: 'Bengali', id: 'Indonesian', fa: 'Persian', he: 'Hebrew', sv: 'Swedish', el: 'Greek', cs: 'Czech', ro: 'Romanian', hu: 'Hungarian', th: 'Thai', az: 'Azerbaijani', ms: 'Malay', sw: 'Swahili', am: 'Amharic', no: 'Norwegian', da: 'Danish', fi: 'Finnish', sk: 'Slovak', hr: 'Croatian', sr: 'Serbian', bg: 'Bulgarian', lt: 'Lithuanian', ka: 'Georgian', hy: 'Armenian', uz: 'Uzbek', kk: 'Kazakh', ta: 'Tamil', te: 'Telugu', ml: 'Malayalam', km: 'Khmer', my: 'Burmese' };
+const LANGUAGE_CODES = Object.keys(LANGUAGE_LABELS);
 
 
 // Attached screenshots arrive as data URLs, which can be a few MB — allow big JSON bodies.
@@ -1099,7 +1100,7 @@ app.post('/api/lumen/analyze', async (req, res) => {
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
   const imageData =
     typeof body.imageData === 'string' && body.imageData.trim() ? body.imageData.trim() : null;
-  const language = ['ar', 'en', 'tr', 'de', 'pt', 'ru', 'es', 'zh', 'ko', 'ja', 'vi', 'dz'].includes(body.language) ? body.language : body.language === undefined ? 'en' : null;
+  const language = LANGUAGE_CODES.includes(body.language) ? body.language : body.language === undefined ? 'en' : null;
   const mode = ['read', 'scam', 'conversation'].includes(body.mode) ? body.mode : 'read';
     const deep = body.deep === true;
   
@@ -1186,7 +1187,7 @@ ${prompt}`
 app.post('/api/lumen/chat', async (req, res) => {
   const body = req.body ?? {};
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
-  const language = ['ar', 'en', 'tr', 'de', 'pt', 'ru', 'es', 'zh', 'ko', 'ja', 'vi', 'dz'].includes(body.language)
+  const language = LANGUAGE_CODES.includes(body.language)
     ? body.language
     : body.language === undefined
       ? 'en'
@@ -1274,7 +1275,7 @@ ${JSON.stringify(body.analysis)}`,
 });
 app.post('/api/lumen/support', async (req, res) => {
   const body = req.body ?? {};
-  const language = ['ar', 'en', 'tr', 'de', 'pt', 'ru', 'es', 'zh', 'ko', 'ja', 'vi', 'dz'].includes(body.language)
+  const language = LANGUAGE_CODES.includes(body.language)
     ? body.language
     : body.language === undefined
       ? 'en'
@@ -1343,7 +1344,7 @@ app.post('/api/lumen/support', async (req, res) => {
          
 app.post('/api/lumen/general-chat', async (req, res) => {
   const body = req.body ?? {};
-  const language = ['ar', 'en', 'tr', 'de', 'pt', 'ru', 'es', 'zh', 'ko', 'ja', 'vi', 'dz'].includes(body.language)
+  const language = LANGUAGE_CODES.includes(body.language)
     ? body.language
     : body.language === undefined
       ? 'en'
@@ -1454,7 +1455,7 @@ app.post('/api/lumen/image', async (req, res) => {
   const question = typeof body.question === 'string' ? body.question.trim() : '';
   const imageData =
     typeof body.imageData === 'string' && body.imageData.trim() ? body.imageData.trim() : null;
-  const language = ['ar', 'en', 'tr', 'de', 'pt', 'ru', 'es', 'zh', 'ko', 'ja', 'vi', 'dz'].includes(body.language)
+  const language = LANGUAGE_CODES.includes(body.language)
     ? body.language
     : body.language === undefined
       ? 'en'
@@ -1528,7 +1529,7 @@ app.post('/api/lumen/image', async (req, res) => {
   const text = typeof body.text === 'string' ? body.text.trim() : '';
   const imageData =
     typeof body.imageData === 'string' && body.imageData.trim() ? body.imageData.trim() : null;
-  const language = ['ar', 'en', 'tr', 'de', 'pt', 'ru', 'es', 'zh', 'ko', 'ja', 'vi', 'dz'].includes(body.language)
+  const language = LANGUAGE_CODES.includes(body.language)
     ? body.language
     : body.language === undefined
       ? 'en'
@@ -1604,7 +1605,7 @@ app.post('/api/lumen/image', async (req, res) => {
 app.post('/api/lumen/advisor', async (req, res) => {
   const body = req.body ?? {};
   const situation = typeof body.situation === 'string' ? body.situation.trim() : '';
-  const language = ['ar', 'en', 'tr', 'de', 'pt', 'ru', 'es', 'zh', 'ko', 'ja', 'vi', 'dz'].includes(body.language)
+  const language = LANGUAGE_CODES.includes(body.language)
     ? body.language
     : body.language === undefined
       ? 'en'
@@ -1670,7 +1671,7 @@ app.post('/api/lumen/study', async (req, res) => {
   const studyContext = typeof body.context === 'string' ? body.context.slice(0, 12000) : '';
   const imageData =
     typeof body.imageData === 'string' && body.imageData.trim() ? body.imageData.trim() : null;
-  const language = ['ar', 'en', 'tr', 'de', 'pt', 'ru', 'es', 'zh', 'ko', 'ja', 'vi', 'dz'].includes(body.language)
+  const language = LANGUAGE_CODES.includes(body.language)
     ? body.language
     : body.language === undefined
       ? 'en'
@@ -1747,7 +1748,7 @@ app.post('/api/lumen/study', async (req, res) => {
 app.post('/api/lumen/research', async (req, res) => {
   const body = req.body ?? {};
   const question = typeof body.question === 'string' ? body.question.trim() : '';
-  const language = ['ar', 'en', 'tr', 'de', 'pt', 'ru', 'es', 'zh', 'ko', 'ja', 'vi', 'dz'].includes(body.language)
+  const language = LANGUAGE_CODES.includes(body.language)
     ? body.language
     : body.language === undefined
       ? 'en'
@@ -2095,11 +2096,53 @@ app.get('/api/telegram/setup', async (req, res) => {
   return res.json({ webhook: url, telegram: result });
 });
 
+app.post('/api/lumen/transcribe', async (req, res) => {
+  const body = req.body ?? {};
+  let parsed;
+  try {
+    if (typeof body.audioData !== 'string' || !body.audioData) throw new Error('Missing audio.');
+    parsed = parseAudioData(body.audioData);
+  } catch (error) {
+    return res.status(400).json({ error: 'That audio could not be read.' });
+  }
+  try {
+    const text = await geminiTextOnce({
+      systemText: [
+        'You are the ears of Lumen X. Transcribe the speech in this audio clip exactly, word for word, in the language actually spoken. Do not translate.',
+        'Answer with pure JSON only: {"transcript":"the exact words","language":"the language code"}',
+        'The language code must be one of: ' + LANGUAGE_CODES.join(', ') + '. Use dz only when the speech is clearly Algerian dialect; use ar for other Arabic.',
+        'If there is no speech, return an empty transcript.',
+      ].join('\n'),
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: 'Transcribe this voice note.' },
+            { inlineData: { mimeType: parsed.mimeType, data: parsed.data } },
+          ],
+        },
+      ],
+      asJson: true,
+      maxTokens: 2048,
+      timeoutMs: 60_000,
+    });
+    if (!text) return res.status(502).json({ error: "Lumen couldn't listen to that. Try again." });
+    let out = null;
+    try { out = JSON.parse(text); } catch { out = null; }
+    const transcript = typeof out?.transcript === 'string' ? out.transcript.trim() : '';
+    const language = LANGUAGE_CODES.includes(out?.language) ? out.language : null;
+    return res.json({ transcript, language });
+  } catch (error) {
+    console.error('Transcribe failed', error);
+    return res.status(502).json({ error: "Lumen couldn't listen to that. Try again." });
+  }
+});
+
 app.post('/api/lumen/ear', async (req, res) => {
   const body = req.body ?? {};
   const audioData =
     typeof body.audioData === 'string' && body.audioData.trim() ? body.audioData.trim() : null;
-  const language = ['ar', 'en', 'tr', 'de', 'pt', 'ru', 'es', 'zh', 'ko', 'ja', 'vi', 'dz'].includes(body.language)
+  const language = LANGUAGE_CODES.includes(body.language)
     ? body.language
     : body.language === undefined
       ? 'en'
