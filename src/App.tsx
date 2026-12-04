@@ -186,6 +186,32 @@ function Home() {
   const [talkError, setTalkError] = useState('');
   const [isTalking, setIsTalking] = useState(false);
   const talkRequestIdRef = useRef(0);
+  const [signatureOn, setSignatureOn] = useState<boolean>(() => {
+    try { return window.localStorage.getItem('lumenx_signature') !== 'off'; } catch { return true; }
+  });
+
+  useEffect(() => {
+    let played = false;
+    try { played = window.sessionStorage.getItem('lumenx_signature_played') === '1'; } catch { played = false; }
+    let enabled = true;
+    try { enabled = window.localStorage.getItem('lumenx_signature') !== 'off'; } catch { enabled = true; }
+    if (played || !enabled) return;
+    const play = () => {
+      try {
+        const audio = new Audio('/dabdoob-hello.mp3');
+        void audio.play().catch(() => { /* the browser refused — stay silent */ });
+        window.sessionStorage.setItem('lumenx_signature_played', '1');
+      } catch { /* ignore */ }
+      window.removeEventListener('pointerdown', play);
+      window.removeEventListener('keydown', play);
+    };
+    window.addEventListener('pointerdown', play);
+    window.addEventListener('keydown', play);
+    return () => {
+      window.removeEventListener('pointerdown', play);
+      window.removeEventListener('keydown', play);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -1383,6 +1409,12 @@ function Home() {
                         </div>
                       </div>
                       <VoicePicker language={language} />
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-medium text-foreground">{T.signature_sound}</p>
+                        <button type="button" role="switch" aria-checked={signatureOn} data-testid="button-settings-signature" onClick={() => { const next = !signatureOn; setSignatureOn(next); try { window.localStorage.setItem('lumenx_signature', next ? 'on' : 'off'); } catch { /* ignore */ } }} className={signatureOn ? 'relative h-7 w-12 shrink-0 rounded-full bg-primary transition-colors' : 'relative h-7 w-12 shrink-0 rounded-full bg-muted transition-colors'}>
+                          <span className={signatureOn ? 'absolute right-1 top-1 h-5 w-5 rounded-full bg-white' : 'absolute left-1 top-1 h-5 w-5 rounded-full bg-white'} />
+                        </button>
+                      </div>
                       <div>
                         <p className="text-sm font-medium text-foreground">{T.your_data}</p>
                         <p className="mt-1 text-sm leading-6 text-muted-foreground">{T.your_data_text}</p>
