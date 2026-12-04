@@ -79,6 +79,7 @@ import { analyzeInput, chatFollowUp, adviseMe, solveStudy, researchTopic,
         type LumenLanguage, type LumenShieldRead
 
         , type LumenMode } from './api';
+import { UI } from './i18n';
 
 import { prepareImageForAnalysis } from './image';
 
@@ -127,6 +128,7 @@ function Home() {
   const [imageData, setImageData] = useState<string | null>(null);
   const [imageName, setImageName] = useState('');
   const [language, setLanguage] = useState<LumenLanguage>('en');
+  const T = UI[language];
   const [analysisLanguage, setAnalysisLanguage] = useState<LumenLanguage>('en');
   const [analysis, setAnalysis] = useState<LumenAnalysis | null>(null);
   const [view, setView] = useState<'empty' | 'result' | 'error'>('empty');
@@ -1214,11 +1216,11 @@ function Home() {
                     <div className="mt-5 space-y-1.5">
                       <button type="button" onClick={() => openDoorFromPanel('chat')} data-testid="button-panel-chat" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                         <MessageSquareText className="h-4 w-4 text-accent" strokeWidth={1.7} />
-                        Your Chat
+                        {T.nav_chat}
                       </button>
                       <button type="button" onClick={() => openDoorFromPanel('study')} data-testid="button-panel-study" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                         <GraduationCap className="h-4 w-4 text-accent" strokeWidth={1.7} />
-                        Your Study
+                        {T.nav_study}
                       </button>
                       <button type="button" onClick={() => setPanelView('projects')} data-testid="button-panel-projects" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                         <Folder className="h-4 w-4 text-accent" strokeWidth={1.7} />
@@ -1228,7 +1230,7 @@ function Home() {
                     </div>
                     <div className="mt-6 flex items-center gap-2 text-accent">
                       <History className="h-4 w-4" strokeWidth={1.7} />
-                      <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em]">History</h3>
+                      <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em]">{T.nav_history}</h3>
                     </div>
                     <div className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto">
                       {history.length === 0 && (
@@ -1259,12 +1261,12 @@ function Home() {
                       <ChevronLeft className="h-4 w-4" strokeWidth={1.7} />
                       Back
                     </button>
-                    <h3 className="mt-4 font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">Projects</h3>
+                    <h3 className="mt-4 font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">{T.nav_projects}</h3>
                     <div className="mt-3 flex items-center gap-2">
-                      <input value={projectTitle} onChange={(event) => setProjectTitle(event.target.value)} data-testid="input-project-title" dir="auto" placeholder="Project title..." maxLength={80} className="h-10 min-w-0 flex-1 rounded-lg border border-border/90 bg-background/40 px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50" />
+                      <input value={projectTitle} onChange={(event) => setProjectTitle(event.target.value)} data-testid="input-project-title" dir="auto" placeholder={T.project_title_ph} maxLength={80} className="h-10 min-w-0 flex-1 rounded-lg border border-border/90 bg-background/40 px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50" />
                       <button type="button" onClick={createProject} disabled={!projectTitle.trim()} data-testid="button-create-project" className="flex h-10 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-bold uppercase tracking-[.04em] text-primary-foreground transition-all duration-200 hover:bg-primary/90 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50">
                         <Plus className="h-4 w-4" strokeWidth={1.9} />
-                        Create
+                        {T.create_project}
                       </button>
                     </div>
                     <div className="mt-4 min-h-0 flex-1 space-y-1.5 overflow-y-auto">
@@ -1279,7 +1281,7 @@ function Home() {
                           </button>
                           {openProjectId === project.id && (
                             <div className="mt-3">
-                              <textarea value={project.note} onChange={(event) => updateProjectNote(project.id, event.target.value)} data-testid={`input-project-note-${project.id}`} dir="auto" placeholder="Notes for this project..." maxLength={4000} rows={4} className="w-full resize-y rounded-lg border border-border/90 bg-background/40 px-3 py-2.5 text-sm leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50" />
+                              <textarea value={project.note} onChange={(event) => updateProjectNote(project.id, event.target.value)} data-testid={`input-project-note-${project.id}`} dir="auto" placeholder={T.project_notes_ph} maxLength={4000} rows={4} className="w-full resize-y rounded-lg border border-border/90 bg-background/40 px-3 py-2.5 text-sm leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50" />
                               <button type="button" onClick={() => deleteProject(project.id)} data-testid={`button-delete-project-${project.id}`} className="mt-2 flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10">
                                 <Trash2 className="h-3.5 w-3.5" strokeWidth={1.7} />
                                 Delete project
@@ -1298,7 +1300,7 @@ function Home() {
                       <ChevronLeft className="h-4 w-4" strokeWidth={1.7} />
                       Back
                     </button>
-                    <h3 className="mt-4 font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">Settings</h3>
+                    <h3 className="mt-4 font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">{T.nav_settings}</h3>
                     <div className="mt-4 min-h-0 flex-1 space-y-5 overflow-y-auto">
                       <div>
                         <p className="text-sm font-medium text-foreground">Language</p>
@@ -1338,20 +1340,20 @@ function Home() {
                       </div>
                       <VoicePicker language={language} />
                       <div>
-                        <p className="text-sm font-medium text-foreground">Your data</p>
-                        <p className="mt-1 text-sm leading-6 text-muted-foreground">Everything lives only on this device. Clearing removes your history and projects.</p>
+                        <p className="text-sm font-medium text-foreground">{T.your_data}</p>
+                        <p className="mt-1 text-sm leading-6 text-muted-foreground">{T.your_data_text}</p>
                         <button type="button" onClick={() => { clearAllData(); setDataCleared(true); }} data-testid="button-clear-data" className="mt-2 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10">
                           <Trash2 className="h-4 w-4" strokeWidth={1.7} />
-                          Clear history and projects
+                          {T.clear_data}
                         </button>
                         {dataCleared && (
-                          <p className="mt-1 text-sm text-muted-foreground">Cleared.</p>
+                          <p className="mt-1 text-sm text-muted-foreground">{T.cleared}</p>
                         )}
                       </div>
                       <div className="border-t border-border/70 pt-4">
                         <p className="font-display text-[1.05rem] font-semibold leading-none tracking-[-0.045em] text-foreground">lumen <span className="text-primary">x</span></p>
-                        <p className="mt-2 text-sm leading-6 text-muted-foreground">Your life, clearer.</p>
-                        <p className="mt-1 select-none text-sm leading-6 text-muted-foreground" style={{ WebkitTouchCallout: 'none', touchAction: 'manipulation' }} onClick={handleDesignerTap}>Designed by Anis Zeribi</p>
+                        <p className="mt-2 text-sm leading-6 text-muted-foreground">{T.tagline}</p>
+                        <p className="mt-1 select-none text-sm leading-6 text-muted-foreground" style={{ WebkitTouchCallout: 'none', touchAction: 'manipulation' }} onClick={handleDesignerTap}>{T.designed_by}</p>
                         <img src="/year-2027.png" alt="2027" draggable={false} data-testid="img-year-2027" className="mt-2 h-14 w-auto select-none" />
                         <div className="mt-4 flex items-center gap-2.5">
                           <AppTile href="https://www.facebook.com/lumenxapp" label="Facebook" testId="link-facebook" bg="#1877F2">
@@ -1374,7 +1376,7 @@ function Home() {
                             </span>
                             <span className="flex flex-col">
                               <span className="text-sm font-medium text-foreground">Google Play</span>
-                              <span className="text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-primary">Soon</span>
+                              <span className="text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-primary">{T.soon}</span>
                             </span>
                           </span>
                           <span className="flex items-center gap-2.5">
@@ -1383,11 +1385,11 @@ function Home() {
                             </span>
                             <span className="flex flex-col">
                               <span className="text-sm font-medium text-foreground">App Store</span>
-                              <span className="text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-primary">Soon</span>
+                              <span className="text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-primary">{T.soon}</span>
                             </span>
                           </span>
                         </div>
-                        <p className="mt-5 font-mono-label text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">The designer</p>
+                        <p className="mt-5 font-mono-label text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{T.the_designer}</p>
                         <div className="mt-2 flex items-center gap-2.5">
                           <AppTile href="https://www.facebook.com/aniszeribi17" label="Designer on Facebook" testId="link-designer-facebook" bg="#1877F2">
                             <BrandIcon d={BRAND_PATHS.facebook} className="h-5 w-5" />
@@ -1412,13 +1414,13 @@ function Home() {
                           <div className="mt-3 rounded-lg border border-border/90 p-3">
                             {savedStatsKey ? (
                               <div className="flex flex-col gap-2">
-                                <button type="button" onClick={() => openStatsPage(savedStatsKey)} data-testid="button-open-stats" className="h-10 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">Open my numbers</button>
-                                <button type="button" onClick={forgetStatsKey} data-testid="button-forget-stats-key" className="text-left text-xs text-muted-foreground transition-colors hover:text-foreground">Forget the word on this device</button>
+                                <button type="button" onClick={() => openStatsPage(savedStatsKey)} data-testid="button-open-stats" className="h-10 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">{T.open_numbers}</button>
+                                <button type="button" onClick={forgetStatsKey} data-testid="button-forget-stats-key" className="text-left text-xs text-muted-foreground transition-colors hover:text-foreground">{T.forget_word}</button>
                               </div>
                             ) : (
                               <div className="flex flex-col gap-2">
-                                <input value={statsKeyInput} onChange={(e) => setStatsKeyInput(e.target.value)} placeholder="Your secret word" autoComplete="off" data-testid="input-stats-key" className="h-10 rounded-lg border border-border/90 bg-transparent px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground" />
-                                <button type="button" onClick={saveStatsKeyAndOpen} data-testid="button-save-stats-key" className="h-10 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">Save and open</button>
+                                <input value={statsKeyInput} onChange={(e) => setStatsKeyInput(e.target.value)} placeholder={T.secret_word_ph} autoComplete="off" data-testid="input-stats-key" className="h-10 rounded-lg border border-border/90 bg-transparent px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground" />
+                                <button type="button" onClick={saveStatsKeyAndOpen} data-testid="button-save-stats-key" className="h-10 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground">{T.save_open}</button>
                               </div>
                             )}
                             <button type="button" onClick={() => setStatsGateOpen(false)} className="mt-2 text-left text-xs text-muted-foreground transition-colors hover:text-foreground">Close</button>
@@ -1468,7 +1470,7 @@ function Home() {
                   {(readOpen || supportOpen || imageDoorOpen || shieldOpen || advisorOpen || studyOpen || researchOpen) && (
                     <button type="button" onClick={() => { setReadOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); setTalkOpen(true); setEarOpen(false); }} data-testid="button-back-to-chat" className="mb-4 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
                       <ChevronLeft className="h-4 w-4" strokeWidth={1.7} />
-                      Your Chat
+                      {T.nav_chat}
                     </button>
                   )}
                   {readOpen && (
@@ -1552,7 +1554,7 @@ function Home() {
                       ) : isAnalyzing ? (
                         <>
                           <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
-                          Reading
+                          {T.image_reading}
                         </>
                       ) : (
                         <>
@@ -1599,35 +1601,35 @@ function Home() {
                                 <div className="mt-1 space-y-0.5">
                                   <button type="button" onClick={() => { setReadOpen(true); setTalkOpen(false); setEarOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-read" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Eye className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
-                                    Your Read
+                                    {T.nav_read}
                                   </button>
                                   <button type="button" onClick={() => { setImageDoorOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-image" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <ScanEye className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
-                                    Your Image
+                                    {T.nav_image}
                                   </button>
                                   <button type="button" onClick={() => { setShieldOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-shield" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <ShieldAlert className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
-                                    Your Shield
+                                    {T.nav_shield}
                                   </button>
                                   <button type="button" onClick={() => { setAdvisorOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-advisor" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Compass className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
-                                    Your Advisor
+                                    {T.nav_advisor}
                                   </button>
                                   <button type="button" onClick={() => { setStudyOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setResearchOpen(false); }} data-testid="button-option-study" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <GraduationCap className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
-                                    Your Study
+                                    {T.nav_study}
                                   </button>
                                   <button type="button" onClick={() => { setResearchOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); }} data-testid="button-option-research" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Search className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
-                                    Your Research
+                                    {T.nav_research}
                                   </button>
                                   <button type="button" onClick={openEar} data-testid="button-option-ear" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Ear className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
-                                    Your Ear
+                                    {T.nav_ear}
                                   </button>
                                   <button type="button" onClick={() => { setSupportOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-support" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Heart className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
-                                    Support
+                                    {T.nav_support}
                                   </button>
                                 </div>
                               )}
@@ -1766,7 +1768,7 @@ function Home() {
                     <button type="button" onClick={() => setFeedback((current) => (current === 'down' ? null : 'down'))} data-testid="button-action-dislike" aria-label="Bad answer" aria-pressed={feedback === 'down'} className={feedback === 'down' ? 'grid h-8 w-8 place-items-center rounded-lg bg-secondary text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring' : 'grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'}>
                       <ThumbsDown className="h-4 w-4" strokeWidth={1.8} />
                     </button>
-                    <button type="button" onClick={speakAnalysis} data-testid="button-action-listen" aria-label={isSpeaking ? 'Stop' : 'Listen'} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <button type="button" onClick={speakAnalysis} data-testid="button-action-listen" aria-label={isSpeaking ? T.stop : T.listen} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       {isSpeaking ? <VolumeX className="h-4 w-4" strokeWidth={1.8} /> : <Volume2 className="h-4 w-4" strokeWidth={1.8} />}
                     </button>
                     <button type="button" onClick={() => void shareAnalysis()} data-testid="button-action-share" aria-label="Share this read" className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -2198,6 +2200,7 @@ function FollowUpChat({
   error: string;
   language: LumenLanguage;
 }) {
+  const T = UI[language];
   const handleChatSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onSend();
@@ -2223,7 +2226,7 @@ function FollowUpChat({
               }
             >
               <span className="mb-1.5 block font-mono-label text-[8px] uppercase tracking-[.16em] text-muted-foreground">
-                {message.role === 'user' ? 'You' : 'Lumen'}
+                {message.role === 'user' ? T.you : T.lumen}
               </span>
               <span className="whitespace-pre-wrap" dir="auto">{message.text}</span>
             </div>
@@ -2231,7 +2234,7 @@ function FollowUpChat({
           {isSending && (
             <div className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-background/35 px-3.5 py-3 text-sm text-muted-foreground" aria-live="polite">
               <span className="thinking-dots" aria-hidden="true"><span /><span /><span /></span>
-              Lumen is thinking...
+              {T.thinking}
             </div>
           )}
         </div>
@@ -2247,7 +2250,7 @@ function FollowUpChat({
           value={input}
           onChange={(event) => onInputChange(event.target.value)}
           data-testid="input-chat-message" dir="ltr"
-          placeholder="Ask a follow-up..."
+          placeholder={T.followup_ph}
           maxLength={4000}
           className="h-11 min-w-0 flex-1 rounded-lg border border-border/90 bg-background/40 px-3.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50"
         />
@@ -2300,6 +2303,7 @@ function StudyDoor({
   onAnalyze: () => void;
   language: LumenLanguage;
 }) {
+  const T = UI[language];
   const studyFileRef = useRef<HTMLInputElement>(null);
   const [followUp, setFollowUp] = useState('');
 
@@ -2309,13 +2313,13 @@ function StudyDoor({
         <GraduationCap className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your study</h2>
       </div>
-      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">Write any problem, question or lesson — or photograph it. Any subject, any level: school, university, programming, languages. I teach it step by step, then verify the answer.</p>
+      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">{T.study_intro}</p>
 
       <textarea
         value={problem}
         onChange={(event) => onProblemChange(event.target.value)}
         data-testid="input-study-problem" dir="ltr"
-        placeholder="Write your problem, question, or lesson here..."
+        placeholder={T.study_ph}
         maxLength={20000}
         rows={4}
         className="mt-5 w-full resize-y rounded-lg border border-border/90 bg-background/40 px-3.5 py-3 text-sm leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50"
@@ -2324,7 +2328,7 @@ function StudyDoor({
       <input ref={studyFileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={onFileChange} className="hidden" data-testid="input-study-image-file" />
       <button type="button" onClick={() => studyFileRef.current?.click()} disabled={isProcessing} data-testid="button-study-choose-image" className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-secondary disabled:cursor-wait disabled:opacity-60">
         <ImagePlus className="h-4 w-4 text-accent" strokeWidth={1.7} />
-        {isProcessing ? 'Preparing...' : imageName ? imageName : 'Attach a photo (optional)'}
+        {isProcessing ? 'Preparing...' : imageName ? imageName : T.study_attach}
       </button>
 
       {imageData && (
@@ -2335,12 +2339,12 @@ function StudyDoor({
         {isSolving ? (
           <>
             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
-            Teaching
+            {T.study_teaching}
           </>
         ) : (
           <>
             <GraduationCap className="h-4 w-4" strokeWidth={1.9} />
-            Teach me
+            {T.study_button}
           </>
         )}
       </button>
@@ -2362,7 +2366,7 @@ function StudyDoor({
           </div>
           {result.givens.length > 0 && (
             <div>
-              <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">Key points</h3>
+              <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">{T.key_points}</h3>
               <ul className="mt-1.5 space-y-1.5">
                 {result.givens.map((given, index) => (
                   <li key={index} className="text-sm leading-6 text-muted-foreground" dir="auto">• {given}</li>
@@ -2371,7 +2375,7 @@ function StudyDoor({
             </div>
           )}
           <div>
-            <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">The steps</h3>
+            <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">{T.the_steps}</h3>
             <ol className="mt-1.5 space-y-3">
               {result.steps.map((step, index) => (
                 <li key={index} className="rounded-xl border border-border/70 bg-background/40 px-4 py-3.5">
@@ -2383,18 +2387,18 @@ function StudyDoor({
             </ol>
           </div>
           <div className="rounded-xl border border-primary/25 bg-primary/[.06] px-4 py-3.5">
-            <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">The final answer</h3>
+            <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">{T.final_answer}</h3>
             <p className="mt-1.5 text-sm font-semibold leading-6 text-foreground" dir="auto">{result.finalAnswer}</p>
           </div>
           {result.check && (
             <div>
-              <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">How I checked it</h3>
+              <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">{T.how_checked}</h3>
               <p className="mt-1.5 text-sm leading-6 text-muted-foreground" dir="auto">{result.check}</p>
             </div>
           )}
           {result.watchOut && (
             <div>
-              <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">Watch out</h3>
+              <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">{T.watch_out}</h3>
               <p className="mt-1.5 text-sm leading-6 text-muted-foreground" dir="auto">{result.watchOut}</p>
             </div>
           )}
@@ -2408,14 +2412,14 @@ function StudyDoor({
             value={followUp}
             onChange={(event) => setFollowUp(event.target.value)}
             data-testid="input-study-followup" dir="auto"
-            placeholder="Ask a follow-up about this lesson..."
+            placeholder={T.followup_lesson_ph}
             maxLength={20000}
             rows={2}
             className="w-full resize-y rounded-lg border border-border/90 bg-background/40 px-3.5 py-3 text-sm leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50"
           />
           <button type="button" onClick={() => { if (followUp.trim()) { onFollowUp(followUp.trim()); setFollowUp(''); } }} disabled={!followUp.trim() || isSolving || isProcessing} data-testid="button-study-followup" className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-primary/40 px-4 text-xs font-bold uppercase tracking-[.04em] text-foreground transition-all duration-200 hover:bg-primary/10 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50">
             <GraduationCap className="h-4 w-4" strokeWidth={1.9} />
-            {isSolving ? 'Teaching' : 'Continue this lesson'}
+            {isSolving ? T.study_teaching : T.continue_lesson}
           </button>
         </div>
       )}
@@ -2441,19 +2445,20 @@ function ResearchDoor({
   onAnalyze: () => void;
   language: LumenLanguage;
 }) {
+  const T = UI[language];
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={(language === 'ar' || language === 'dz') ? 'rtl' : 'ltr'} data-testid="container-research-door">
       <div className="flex items-center gap-2 text-accent">
         <Search className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your research</h2>
       </div>
-      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">Ask anything and I research it on the web: a detailed answer with the evidence and the sources named, so you can check everything yourself.</p>
+      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">{T.research_intro}</p>
 
       <textarea
         value={question}
         onChange={(event) => onQuestionChange(event.target.value)}
         data-testid="input-research-question" dir="ltr"
-        placeholder="What do you want to research?"
+        placeholder={T.research_ph}
         maxLength={4000}
         rows={3}
         className="mt-5 w-full resize-y rounded-lg border border-border/90 bg-background/40 px-3.5 py-3 text-sm leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50"
@@ -2468,7 +2473,7 @@ function ResearchDoor({
         ) : (
           <>
             <Search className="h-4 w-4" strokeWidth={1.9} />
-            Research it
+            {T.research_button}
           </>
         )}
       </button>
@@ -2503,7 +2508,7 @@ function ResearchDoor({
 
 
 // ---- Your Ear: the result as a branded image card (official logo) ----
-async function shareEarCard(result: LumenEarResult): Promise<void> {
+async function shareEarCard(result: LumenEarResult, language: LumenLanguage): Promise<void> {
   const W = 1080;
   const H = 1350;
   const canvas = document.createElement('canvas');
@@ -2554,7 +2559,7 @@ async function shareEarCard(result: LumenEarResult): Promise<void> {
   ctx.fillText('L U M E N   X', cx, 462);
   ctx.fillStyle = '#6ee7b7';
   ctx.font = '600 34px system-ui, sans-serif';
-  ctx.fillText('Your Ear', cx, 516);
+  ctx.fillText(UI[language].nav_ear, cx, 516);
   ctx.fillStyle = 'rgba(163,230,53,0.5)';
   ctx.fillRect(cx - 60, 552, 120, 3);
   ctx.textAlign = 'left';
@@ -2600,7 +2605,7 @@ async function shareEarCard(result: LumenEarResult): Promise<void> {
   ctx.fillText('lumen-x.onrender.com', cx, H - 106);
   ctx.fillStyle = 'rgba(244,247,242,0.38)';
   ctx.font = '400 25px system-ui, sans-serif';
-  ctx.fillText('Designed by Anis Zeribi', cx, H - 60);
+  ctx.fillText(UI[language].designed_by, cx, H - 60);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) return;
   const file = new File([blob], 'lumen-x-ear-result.png', { type: 'image/png' });
@@ -2642,6 +2647,7 @@ function EarDoor({
   onAnalyze: () => void;
   language: LumenLanguage;
 }) {
+  const T = UI[language];
   const earFileRef = useRef<HTMLInputElement>(null);
   const isVideo = typeof audioData === 'string' && audioData.startsWith('data:video');
   const analysis = result?.analysis;
@@ -2652,12 +2658,12 @@ function EarDoor({
         <Ear className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your ear</h2>
       </div>
-      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">Send a song, a melody or a voice — an audio file or a short video clip. Lumen identifies music by its sound fingerprint when it can, and reads the tone, the energy and the words in any voice.</p>
+      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">{T.ear_intro}</p>
 
       <input ref={earFileRef} type="file" accept="audio/*,video/*" onChange={onFileChange} className="hidden" data-testid="input-ear-file" />
       <button type="button" onClick={() => earFileRef.current?.click()} data-testid="button-ear-choose" className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
         <Paperclip className="h-4 w-4 text-accent" strokeWidth={1.7} />
-        {fileName ? fileName : 'Attach an audio or video file'}
+        {fileName ? fileName : T.ear_attach}
       </button>
 
       {audioData && !isVideo && (
@@ -2668,7 +2674,7 @@ function EarDoor({
       )}
 
       <button type="button" onClick={onAnalyze} disabled={!audioData || isAnalyzing} data-testid="button-ear-analyze" className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-xs font-bold uppercase tracking-[.04em] text-primary-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">
-        {isAnalyzing ? 'Listening…' : 'Listen and analyze'}
+        {isAnalyzing ? T.ear_listening : T.ear_button}
       </button>
 
       {error && (
@@ -2733,9 +2739,9 @@ function EarDoor({
             <p className="mt-3 text-xs leading-5 text-muted-foreground">Music fingerprint is not switched on yet — song names above are estimates only.</p>
           )}
 
-          <button type="button" onClick={() => void shareEarCard(result)} data-testid="button-ear-card" className="mt-4 inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-[11px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <button type="button" onClick={() => void shareEarCard(result, language)} data-testid="button-ear-card" className="mt-4 inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-2 text-[11px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Share2 className="h-3.5 w-3.5" strokeWidth={1.8} />
-            Save the result as an image
+            {T.save_image}
           </button>
         </div>
       )}
@@ -2760,19 +2766,20 @@ function AdvisorDoor({
   onAnalyze: () => void;
   language: LumenLanguage;
 }) {
+  const T = UI[language];
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={(language === 'ar' || language === 'dz') ? 'rtl' : 'ltr'} data-testid="container-advisor-door">
       <div className="flex items-center gap-2 text-accent">
         <Compass className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your genius advisor</h2>
       </div>
-      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">Describe your situation or the decision in front of you. I give you one clear verdict, the action to take, and the exact words when someone else is involved.</p>
+      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">{T.advisor_intro}</p>
 
       <textarea
         value={situation}
         onChange={(event) => onSituationChange(event.target.value)}
         data-testid="input-advisor-situation" dir="ltr"
-        placeholder="My situation is..."
+        placeholder={T.advisor_ph}
         maxLength={20000}
         rows={4}
         className="mt-5 w-full resize-y rounded-lg border border-border/90 bg-background/40 px-3.5 py-3 text-sm leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50"
@@ -2787,7 +2794,7 @@ function AdvisorDoor({
         ) : (
           <>
             <Compass className="h-4 w-4" strokeWidth={1.9} />
-            Advise me
+            {T.advisor_button}
           </>
         )}
       </button>
@@ -2864,6 +2871,7 @@ function ShieldDoor({
   onAnalyze: () => void;
   language: LumenLanguage;
 }) {
+  const T = UI[language];
   const shieldFileRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -2872,13 +2880,13 @@ function ShieldDoor({
         <ShieldAlert className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your shield</h2>
       </div>
-      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">Paste any message, offer, or account — or attach a screenshot — and I check it for scam, fraud, and manipulation before you act.</p>
+      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">{T.shield_intro}</p>
 
       <textarea
         value={text}
         onChange={(event) => onTextChange(event.target.value)}
         data-testid="input-shield-text" dir="ltr"
-        placeholder="Paste the message, offer, or account details here..."
+        placeholder={T.shield_ph}
         maxLength={20000}
         rows={4}
         className="mt-5 w-full resize-y rounded-lg border border-border/90 bg-background/40 px-3.5 py-3 text-sm leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50"
@@ -2887,7 +2895,7 @@ function ShieldDoor({
       <input ref={shieldFileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={onFileChange} className="hidden" data-testid="input-shield-image-file" />
       <button type="button" onClick={() => shieldFileRef.current?.click()} disabled={isProcessing} data-testid="button-shield-choose-image" className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-secondary disabled:cursor-wait disabled:opacity-60">
         <ImagePlus className="h-4 w-4 text-accent" strokeWidth={1.7} />
-        {isProcessing ? 'Preparing...' : imageName ? imageName : 'Attach a screenshot (optional)'}
+        {isProcessing ? 'Preparing...' : imageName ? imageName : T.shield_attach}
       </button>
 
       {imageData && (
@@ -2898,12 +2906,12 @@ function ShieldDoor({
         {isReading ? (
           <>
             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
-            Checking
+            {T.shield_checking}
           </>
         ) : (
           <>
             <ShieldAlert className="h-4 w-4" strokeWidth={1.9} />
-            Check this
+            {T.shield_button}
           </>
         )}
       </button>
@@ -2993,6 +3001,7 @@ function ShieldDoor({
   onAnalyze: () => void;
   language: LumenLanguage;
 }) {
+  const T = UI[language];
   const doorFileRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -3001,12 +3010,12 @@ function ShieldDoor({
         <ScanEye className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your image</h2>
       </div>
-      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">Bring any image — a screenshot, an offer, a document, a product. I tell you what it is, give you the final verdict, and show you how to handle it.</p>
+      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">{T.image_intro}</p>
 
       <input ref={doorFileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={onFileChange} className="hidden" data-testid="input-door-image-file" />
       <button type="button" onClick={() => doorFileRef.current?.click()} disabled={isProcessing} data-testid="button-door-choose-image" className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-3.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary disabled:cursor-wait disabled:opacity-60">
         <ImagePlus className="h-4 w-4 text-accent" strokeWidth={1.7} />
-        {isProcessing ? 'Preparing...' : imageName ? imageName : 'Choose an image'}
+        {isProcessing ? 'Preparing...' : imageName ? imageName : T.image_choose}
       </button>
 
       {imageData && (
@@ -3018,7 +3027,7 @@ function ShieldDoor({
         value={question}
         onChange={(event) => onQuestionChange(event.target.value)}
         data-testid="input-door-question" dir="ltr"
-        placeholder="Anything specific? (optional)"
+        placeholder={T.image_q_ph}
         maxLength={2000}
         className="mt-4 h-11 w-full rounded-lg border border-border/90 bg-background/40 px-3.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50"
       />
@@ -3032,7 +3041,7 @@ function ShieldDoor({
         ) : (
           <>
             <ScanEye className="h-4 w-4" strokeWidth={1.9} />
-            Read this image
+            {T.image_button}
           </>
         )}
       </button>
@@ -3237,7 +3246,7 @@ function wrapCardText(ctx: CanvasRenderingContext2D, text: string, x: number, y:
   }
 }
 
-async function shareAnswerAsImage(text: string): Promise<void> {
+async function shareAnswerAsImage(text: string, language: LumenLanguage): Promise<void> {
   const W = 1080;
   const H = 1350;
   const canvas = document.createElement('canvas');
@@ -3273,7 +3282,7 @@ async function shareAnswerAsImage(text: string): Promise<void> {
   ctx.fillText('L U M E N   X', cx, 382);
   ctx.fillStyle = 'rgba(244,247,242,0.55)';
   ctx.font = '400 30px system-ui, sans-serif';
-  ctx.fillText('Your life, clearer.', cx, 432);
+  ctx.fillText(UI[language].tagline, cx, 432);
   ctx.fillStyle = 'rgba(163,230,53,0.5)';
   ctx.fillRect(cx - 60, 474, 120, 3);
   const body = text.length > 640 ? text.slice(0, 640).trimEnd() + '…' : text;
@@ -3287,7 +3296,7 @@ async function shareAnswerAsImage(text: string): Promise<void> {
   ctx.fillText('lumen-x.onrender.com', cx, H - 106);
   ctx.fillStyle = 'rgba(244,247,242,0.38)';
   ctx.font = '400 25px system-ui, sans-serif';
-  ctx.fillText('Designed by Anis Zeribi', cx, H - 60);
+  ctx.fillText(UI[language].designed_by, cx, H - 60);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) return;
   const file = new File([blob], 'lumen-x-answer.png', { type: 'image/png' });
@@ -3390,6 +3399,7 @@ function GeneralChat({
   error: string;
   language: LumenLanguage;
 }) {
+  const T = UI[language];
   const handleTalkSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (pendingFile) {
@@ -3627,19 +3637,19 @@ function GeneralChat({
         <MessageSquareText className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your chat</h2>
       </div>
-      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">Send anything — a question, a photo, a problem, a message you do not trust, a file. I work out what it is and answer the right way, here, in your language.</p>
+      <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">{T.chat_intro}</p>
 
       {messages.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-2">
           {messages.length >= 2 && (
             <button type="button" onClick={() => void runAnalysis()} disabled={isAnalyzing} data-testid="button-talk-analyze" className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/[.08] px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/60 disabled:opacity-50">
               <Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />
-              {isAnalyzing ? 'Analyzing…' : 'Analyze this conversation'}
+              {isAnalyzing ? T.analyzing : T.analyze_convo}
             </button>
           )}
           <button type="button" onClick={onClearHistory} data-testid="button-talk-new" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/40">
             <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-            New chat
+            {T.nav_new_chat}
           </button>
         </div>
       )}
@@ -3671,7 +3681,7 @@ function GeneralChat({
               }
             >
               <span className="mb-1.5 block font-mono-label text-[8px] uppercase tracking-[.16em] text-muted-foreground">
-                {message.role === 'user' ? 'You' : 'Lumen'}
+                {message.role === 'user' ? T.you : T.lumen}
               </span>
               {message.audioUrl && (
                 <audio controls src={message.audioUrl} className="mb-2 w-full" data-testid={`audio-talk-message-${index}`} />
@@ -3693,11 +3703,11 @@ function GeneralChat({
                 <span className="mt-2 flex flex-wrap gap-2">
                   <button type="button" onClick={() => toggleSpeak(index, message.text)} data-testid={`button-talk-listen-${index}`} aria-label={speakingIndex === index ? 'Stop listening' : 'Listen to this answer'} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-[10px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     {speakingIndex === index ? <VolumeX className="h-3 w-3" strokeWidth={2} /> : <Volume2 className="h-3 w-3" strokeWidth={1.8} />}
-                    {speakingIndex === index ? 'Stop' : 'Listen'}
+                    {speakingIndex === index ? T.stop : T.listen}
                   </button>
-                  <button type="button" onClick={() => void shareAnswerAsImage(message.text)} data-testid={`button-talk-share-${index}`} aria-label="Share this answer as an image" className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-[10px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <button type="button" onClick={() => void shareAnswerAsImage(message.text, language)} data-testid={`button-talk-share-${index}`} aria-label="Share this answer as an image" className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-[10px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <Share2 className="h-3 w-3" strokeWidth={1.8} />
-                    Share
+                    {T.share}
                   </button>
                 </span>
               )}
@@ -3706,7 +3716,7 @@ function GeneralChat({
           {isSending && (
             <div className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-background/35 px-3.5 py-3 text-sm text-muted-foreground" aria-live="polite">
               <span className="thinking-dots" aria-hidden="true"><span /><span /><span /></span>
-              Lumen is thinking...
+              {T.thinking}
             </div>
           )}
         </div>
@@ -3719,12 +3729,12 @@ function GeneralChat({
       {isRecording && (
         <p className="mt-4 flex items-center gap-2 text-sm text-destructive" aria-live="polite">
           <Mic className="h-4 w-4 animate-pulse" strokeWidth={1.8} />
-          Listening… tap the microphone again to send.
+          {T.listening_tap}
         </p>
       )}
 
       {isReadingFile && (
-        <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">Reading your file…</p>
+        <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">{T.reading_file}</p>
       )}
 
       {fileError && (
@@ -3735,7 +3745,7 @@ function GeneralChat({
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/[.07] px-3.5 py-2.5 text-sm text-foreground">
           <Paperclip className="h-4 w-4 shrink-0" strokeWidth={1.8} />
           <span className="min-w-0 flex-1 truncate font-semibold">{pendingFile.name}</span>
-          <span className="shrink-0 text-xs text-muted-foreground">Ready — press send</span>
+          <span className="shrink-0 text-xs text-muted-foreground">{T.ready_send}</span>
           <button type="button" onClick={() => setPendingFile(null)} aria-label="Remove the attached file" className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:text-foreground">
             <X className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
@@ -3754,7 +3764,7 @@ function GeneralChat({
       )}
 
       {isPreparingImage && (
-        <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">Preparing your photo…</p>
+        <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">{T.preparing_photo}</p>
       )}
 
       {pendingVideo && (
@@ -3769,11 +3779,11 @@ function GeneralChat({
       )}
 
       <form onSubmit={handleTalkSubmit} className="sticky bottom-3 z-20 mt-5 flex items-center gap-2 rounded-2xl border border-border/80 bg-[#101210]/95 p-2 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.85)] backdrop-blur">
-        <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isReadingFile} data-testid="button-talk-attach" aria-label="Attach a file for Lumen to read" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border/90 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">
+        <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isReadingFile} data-testid="button-talk-attach" aria-label={T.attach_file} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border/90 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">
           <Paperclip className="h-4 w-4" strokeWidth={1.9} />
         </button>
         <input ref={fileInputRef} type="file" accept=".pdf,.txt,.md,.csv,.json,.log,application/pdf,text/plain,text/markdown,text/csv,application/json" onChange={(event) => void handleAttachChange(event)} className="hidden" data-testid="input-talk-file" />
-        <button type="button" onClick={() => imageInputRef.current?.click()} disabled={isPreparingImage} data-testid="button-talk-attach-image" aria-label="Attach a photo or a video for Lumen to read" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border/90 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">
+        <button type="button" onClick={() => imageInputRef.current?.click()} disabled={isPreparingImage} data-testid="button-talk-attach-image" aria-label={T.attach_media} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border/90 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">
           <ImagePlus className="h-4 w-4" strokeWidth={1.9} />
         </button>
         <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime" onChange={handleMediaChange} className="hidden" data-testid="input-talk-image" />
@@ -3782,7 +3792,7 @@ function GeneralChat({
           value={input}
           onChange={(event) => onInputChange(event.target.value)}
           data-testid="input-talk-message" dir="ltr"
-          placeholder="Ask anything..."
+          placeholder={T.chat_ph}
           maxLength={4000}
           className="h-11 min-w-0 flex-1 rounded-lg border border-border/90 bg-background/40 px-3.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50"
         />
@@ -3816,6 +3826,7 @@ function GeneralChat({
   error: string;
   language: LumenLanguage;
 }) {
+  const T = UI[language];
   const handleSupportSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onSend();
@@ -3841,7 +3852,7 @@ function GeneralChat({
               }
             >
               <span className="mb-1.5 block font-mono-label text-[8px] uppercase tracking-[.16em] text-muted-foreground">
-                {message.role === 'user' ? 'You' : 'Lumen'}
+                {message.role === 'user' ? T.you : T.lumen}
               </span>
               <span className="whitespace-pre-wrap" dir="auto">{message.text}</span>
             </div>
