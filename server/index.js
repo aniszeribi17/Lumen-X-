@@ -1904,6 +1904,172 @@ app.get('/api/lumen/news', async (req, res) => {
   }
 });
 
+
+function htmlToText(html) {
+  return decodeEntities(
+    String(html)
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<\/(p|div|h1|h2|h3|h4|li|tr|article|section)>/gi, '\n')
+      .replace(/<[^>]+>/g, ' '),
+  )
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s*\n+/g, '\n')
+    .trim();
+}
+
+async function fetchYouTubeSource(videoId) {
+  let title = '';
+  try {
+    const oe = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`);
+    if (oe.ok) {
+      const j = await oe.json();
+      title = typeof j?.title === 'string' ? j.title : '';
+    }
+  } catch { /* ignore */ }
+  let transcript = '';
+  try {
+    const listRes = await fetch(`https://www.youtube.com/api/timedtext?v=${videoId}&type=list`, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+    });
+    if (listRes.ok) {
+      const listXml = await listRes.text();
+      const tracks = [...listXml.matchAll(/lang_code="([^"]+)"/g)].map((m) => m[1]);
+      const pick = tracks.includes('en') ? 'en' : tracks[0] || '';
+      if (pick) {
+        const capRes = await fetch(`https://www.youtube.com/api/timedtext?v=${videoId}&lang=${encodeURIComponent(pick)}&fmt=json3`, {
+          headers: { 'User-Agent': 'Mozilla/5.0' },
+        });
+        if (capRes.ok) {
+          const capJson = await capRes.json();
+          transcript = (capJson.events || [])
+            .flatMap((e) => (e.segs || []).map((seg) => seg.utf8 || ''))
+            .join(' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        }
+      }
+    }
+  } catch { /* ignore */ }
+  return { title, transcript };
+}
+
+app.post('/api/lumen/read-link', async (req, res) => {
+  const body = req.body ?? {};
+  const url = typeof body.url === 'string' ? body.url.trim() : '';
+  const focus = typeof body.focus === 'string' ? body.focus.trim().slice(0, 300) : '';
+  const language = LANGUAGE_CODES.includes(body.language) ? body.language : 'en';
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return res.status(400).json({ error: 'That link is not valid.' });
+  }
+  if (!/^https?:$/.test(parsed.protocol)) {
+    return res.status(400).json({ error: 'That link is not valid.' });
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host === 'localhost' || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(host)) {
+    return res.status(400).json({ error: 'That link cannot be opened.' });
+  }
+  try {
+    const isYouTube = /(^|\.)(youtube\.com|youtu\.be)$/.test(host);
+    let title = '';
+    let sourceText = '';
+    let kind = 'page';
+    let basedOn = 'the page content';
+    if (isYouTube) {
+      kind = 'youtube';
+      const idMatch = url.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([A-Za-z0-9_-]{11})/);
+      const videoId = idMatch ? idMatch[1] : '';
+      if (!videoId) {
+        return res.status(400).json({ error: 'That video link could not be read.' });
+      }
+      const src = await fetchYouTubeSource(videoId);
+      title = src.title;
+      if (src.transcript) {
+        sourceText = src.transcript.slice(0, 14000);
+        basedOn = 'the video transcript';
+      } else {
+        const pageRes = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+        const html = await pageRes.text();
+        const descMatch = html.match(/"shortDescription":"((?:[^"\\]|\\.)*)"/);
+        if (descMatch) {
+          try {
+            sourceText = JSON.parse(`"${descMatch[1]}"`).slice(0, 6000);
+          } catch {
+            sourceText = '';
+          }
+        }
+        basedOn = 'the video description only, because no captions were available';
+      }
+    } else {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12_000);
+      let html = '';
+      try {
+        const pageRes = await fetch(url, {
+          signal: controller.signal,
+          headers: { 'User-Agent': 'Mozilla/5.0 LumenX', Accept: 'text/html, text/plain' },
+          redirect: 'follow',
+        });
+        if (!pageRes.ok) {
+          return res.status(502).json({ error: 'That page could not be opened.' });
+        }
+        html = await pageRes.text();
+      } finally {
+        clearTimeout(timeout);
+      }
+      const titleMatch = html.match(/<meta[^>]+property="og:title"[^>]+content="([^"]*)"/i) || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      title = titleMatch ? decodeEntities(titleMatch[1]) : '';
+      sourceText = htmlToText(html).slice(0, 14000);
+    }
+    if (!sourceText || sourceText.length < 40) {
+      return res.status(502).json({ error: 'There was not enough readable content there.' });
+    }
+    const summary = await geminiTextOnce({
+      systemText: `You are Lumen inside the Lumen X app designed by Anis Zeribi. Summarize the given content in ${LANGUAGE_LABELS[language]}: first a short summary (3-5 sentences), then the key points as short lines starting with "\u2022". Base everything ONLY on the given content, which comes from ${basedOn}; never invent details.${focus ? ` The user asked to focus on: ${focus}` : ''}`,
+      contents: [{ role: 'user', parts: [{ text: `${title ? `Title: ${title}\n\n` : ''}${sourceText}` }] }],
+      maxTokens: 1600,
+      timeoutMs: 45_000,
+    });
+    if (!summary) {
+      return res.status(502).json({ error: "Lumen couldn't read that. Please try again." });
+    }
+    return res.json({ title, summary, kind });
+  } catch (error) {
+    console.error('Read-link failed:', error);
+    return res.status(502).json({ error: "Lumen couldn't read that link. Please try again." });
+  }
+});
+
+app.get('/api/lumen/weather', async (req, res) => {
+  const city = typeof req.query.city === 'string' ? req.query.city.trim() : '';
+  const language = LANGUAGE_CODES.includes(req.query.language) ? req.query.language : 'en';
+  if (!city || city.length > 80) {
+    return res.status(400).json({ error: 'Write a city name first.' });
+  }
+  try {
+    const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=${encodeURIComponent(language === 'dz' ? 'ar' : language)}`);
+    const geo = await geoRes.json();
+    const place = geo?.results?.[0];
+    if (!place) {
+      return res.status(404).json({ error: 'That city could not be found.' });
+    }
+    const fcRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5`);
+    const fc = await fcRes.json();
+    if (!fc?.current || !fc?.daily) {
+      return res.status(502).json({ error: 'Weather could not be loaded. Try again.' });
+    }
+    return res.json({ name: place.name, country: place.country || '', current: fc.current, daily: fc.daily });
+  } catch (error) {
+    console.error('Weather failed:', error);
+    return res.status(502).json({ error: 'Weather could not be loaded. Try again.' });
+  }
+});
+
 app.post('/api/lumen/research', async (req, res) => {
   const body = req.body ?? {};
   const question = typeof body.question === 'string' ? body.question.trim() : '';
