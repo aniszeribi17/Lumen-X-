@@ -634,3 +634,25 @@ export async function fetchWeather(city: string, language: LumenLanguage): Promi
   }
   return data as unknown as LumenWeatherResult;
 }
+
+
+export interface LumenTranslateInput {
+  text: string;
+  from: string;
+  to: LumenLanguage;
+  imageData?: string;
+  language: LumenLanguage;
+}
+
+export async function translateText(input: LumenTranslateInput): Promise<string> {
+  const response = await fetch('/api/lumen/translate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const data = (await response.json().catch(() => null)) as { error?: string; translation?: string } | null;
+  if (!response.ok || !data?.translation) {
+    throw new Error(data?.error || 'Translation failed. Try again.');
+  }
+  return data.translation;
+}
