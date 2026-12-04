@@ -1342,6 +1342,45 @@ app.post('/api/lumen/support', async (req, res) => {
   }
 });
          
+
+const FRESH_WORDS = ['news', 'latest', 'today', 'tonight', 'yesterday', 'tomorrow', 'current', 'right now', 'price of', 'score', 'weather', 'breaking', 'أخبار', 'الأخبار', 'اليوم', 'الآن', 'أحدث', 'سعر', 'نتيجة', 'مباراة', 'طقس', 'haber', 'bugün', 'son dakika', 'hoy', 'noticias', 'heute', 'nachrichten', 'aktuell', "aujourd'hui", 'actualité', 'notícias', 'hoje', 'новости', 'сегодня', 'последн', '新闻', '今天', '最新', 'ニュース', '今日', '뉴스', '오늘', '최신', 'tin tức', 'hôm nay', 'berita', 'hari ini', 'terkini', 'اخبار', 'امروز', 'חדשות', 'היום', 'nyheter', 'idag', 'senaste', 'nieuws', 'vandaag', 'laatste', 'wiadomości', 'dzisiaj', 'новини', 'сьогодні', 'समाचार', 'आज', 'খবর', 'আজ', 'সর্বশেষ', 'notizie', 'oggi', 'ultime', 'novinky', 'dnes', 'poslední', 'știri', 'astăzi', 'ultimele', 'hírek', 'legfrissebb', 'ข่าว', 'วันนี้', 'ล่าสุด', 'xəbər', 'bu gün', 'habari', 'leo', 'ዜና', 'ዛሬ', 'i dag', 'siste', 'seneste', 'uutiset', 'tänään', 'správy', 'najnovšie', 'vijesti', 'danas', 'najnovije', 'вести', 'данас', 'најновије', 'новини', 'днес', 'последните', 'naujienos', 'šiandien', 'სიახლე', 'დღეს', 'նորություն', 'այսօր', 'yangiliklar', 'bugun', 'செய்திகள்', 'இன்று', 'వార్తలు', 'ఈరోజు', 'വാർത്തകൾ', 'ഇന്ന്', 'ព័ត៌មាន', 'ថ្ងៃនេះ', 'သတင်း', 'ဒီနေ့'];
+
+function wantsFreshInfo(text) {
+  const t = String(text).toLowerCase();
+  return FRESH_WORDS.some((w) => t.includes(w));
+}
+
+async function groundedChatReply(apiKey, systemText, contents) {
+  const endpoint = new URL(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+  );
+  endpoint.searchParams.set('key', apiKey);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 45_000);
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemText }] },
+        contents,
+        tools: [{ google_search: {} }],
+        generationConfig: { maxOutputTokens: 2048 },
+      }),
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    const parts = data?.candidates?.[0]?.content?.parts ?? [];
+    const text = parts.map((part) => (typeof part?.text === 'string' ? part.text : '')).join('').trim();
+    return text || null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 app.post('/api/lumen/general-chat', async (req, res) => {
   const body = req.body ?? {};
   const language = LANGUAGE_CODES.includes(body.language)
@@ -1423,6 +1462,24 @@ app.post('/api/lumen/general-chat', async (req, res) => {
       parts,
     };
   });
+
+  if (!lastImage && !lastVideo && wantsFreshInfo(messages[messages.length - 1].text)) {
+    const grounded = await groundedChatReply(apiKey, buildGeneralSystemPrompt(LANGUAGE_LABELS[language]), contents);
+    if (grounded) {
+      if (body.stream === true) {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-cache',
+          Connection: 'keep-alive',
+        });
+        res.write(': connected\n\n');
+        res.write(`data: ${JSON.stringify({ t: grounded })}\n\n`);
+        res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+        return res.end();
+      }
+      return res.json({ reply: grounded });
+    }
+  }
 
   if (body.stream === true) {
     return streamChatReply(res, apiKey, buildGeneralSystemPrompt(LANGUAGE_LABELS[language]), contents);
@@ -1742,6 +1799,108 @@ app.post('/api/lumen/study', async (req, res) => {
   } catch (error) {
     console.error('Lumen study failed:', error);
     return res.status(502).json({ error: "Lumen couldn't solve that. Please try again." });
+  }
+});
+
+
+const NEWS_TOPICS = {
+  world: 'CAAqJggKIiBDQkFTRWdvSUwyMHZNRGx1YlY4U0FtVnVHZ0pWVXlnQVAB',
+  technology: 'CAAqJggKIiBDQkFTRWdvSUwyMHZNRGRqTVhZU0FtVnVHZ0pWVXlnQVAB',
+  sports: 'CAAqJggKIiBDQkFTRWdvSUwyMHZNRFp1ZEdZU0FtVnVHZ0pWVXlnQVAB',
+  business: 'CAAqJggKIiBDQkFTRWdvSUwyMHZNRGx6TVdZU0FtVnVHZ0pWVXlnQVAB',
+  health: 'CAAqIQgKIhtDQkFTRGdnYWpTNkU2S0FBUAE',
+  fun: 'CAAqJggKIiBDQkFTRWdvSUwyMHZNREpxYW5RU0FtVnVHZ0pWVXlnQVAB',
+};
+
+const NEWS_LOCALES = {
+  ar: ['ar', 'DZ', 'DZ:ar'], dz: ['ar', 'DZ', 'DZ:ar'], fr: ['fr', 'FR', 'FR:fr'],
+  de: ['de', 'DE', 'DE:de'], es: ['es', 'ES', 'ES:es'], tr: ['tr', 'TR', 'TR:tr'],
+  pt: ['pt', 'BR', 'BR:pt-419'], ru: ['ru', 'RU', 'RU:ru'], it: ['it', 'IT', 'IT:it'],
+  nl: ['nl', 'NL', 'NL:nl'], pl: ['pl', 'PL', 'PL:pl'], uk: ['uk', 'UA', 'UA:uk'],
+  hi: ['hi', 'IN', 'IN:hi'], id: ['id', 'ID', 'ID:id'], fa: ['fa', 'IR', 'IR:fa'],
+  he: ['he', 'IL', 'IL:he'], sv: ['sv', 'SE', 'SE:sv'], el: ['el', 'GR', 'GR:el'],
+  cs: ['cs', 'CZ', 'CZ:cs'], ro: ['ro', 'RO', 'RO:ro'], hu: ['hu', 'HU', 'HU:hu'],
+  th: ['th', 'TH', 'TH:th'], ko: ['ko', 'KR', 'KR:ko'], ja: ['ja', 'JP', 'JP:ja'],
+  zh: ['zh-CN', 'CN', 'CN:zh-Hans'], vi: ['vi', 'VN', 'VN:vi'], en: ['en-US', 'US', 'US:en'],
+};
+
+const newsCache = new Map();
+
+function decodeEntities(value) {
+  return String(value)
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .trim();
+}
+
+function parseRssItems(xml, limit) {
+  const items = [];
+  const blocks = String(xml).split('<item>').slice(1, limit + 1);
+  for (const block of blocks) {
+    const title = decodeEntities((block.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '');
+    const link = decodeEntities((block.match(/<link>([\s\S]*?)<\/link>/) || [])[1] || '');
+    const date = (block.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1] || '';
+    const source = decodeEntities((block.match(/<source[^>]*>([\s\S]*?)<\/source>/) || [])[1] || '');
+    if (title && link) {
+      items.push({ title, link, source, publishedAt: date ? new Date(date).toISOString() : '' });
+    }
+  }
+  return items;
+}
+
+app.get('/api/lumen/news', async (req, res) => {
+  const topic = typeof req.query.topic === 'string' ? req.query.topic : 'world';
+  const language = LANGUAGE_CODES.includes(req.query.language) ? req.query.language : 'en';
+  if (topic !== 'space' && !NEWS_TOPICS[topic]) {
+    return res.status(400).json({ error: 'Unknown topic.' });
+  }
+  const cacheKey = `${topic}|${language}`;
+  const cached = newsCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < 10 * 60 * 1000) {
+    return res.json(cached.data);
+  }
+  const [hl, gl, ceid] = NEWS_LOCALES[language] || ['en-US', 'US', 'US:en'];
+  const url = topic === 'space'
+    ? `https://news.google.com/rss/search?q=${encodeURIComponent('space rocket launch NASA SpaceX')}&hl=${hl}&gl=${gl}&ceid=${ceid}`
+    : `https://news.google.com/rss/topics/${NEWS_TOPICS[topic]}?hl=${hl}&gl=${gl}&ceid=${ceid}`;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12_000);
+    let xml = '';
+    try {
+      const response = await fetch(url, { signal: controller.signal, headers: { 'User-Agent': 'Mozilla/5.0 LumenX' } });
+      if (!response.ok) throw new Error('rss fetch failed');
+      xml = await response.text();
+    } finally {
+      clearTimeout(timeout);
+    }
+    const items = parseRssItems(xml, 12);
+    if (items.length === 0) {
+      return res.status(502).json({ error: 'No news right now. Try again.' });
+    }
+    let briefing = '';
+    try {
+      const list = items.slice(0, 10).map((item, i) => `${i + 1}. ${item.title}`).join('\n');
+      briefing = (await geminiTextOnce({
+        systemText: `You are Lumen, a news briefer inside the Lumen X app designed by Anis Zeribi. Write a SHORT briefing (3-5 sentences) in ${LANGUAGE_LABELS[language]} summarizing these headlines. Use ONLY these headlines; never invent facts, names, or numbers.`,
+        contents: [{ role: 'user', parts: [{ text: list }] }],
+        maxTokens: 700,
+        timeoutMs: 30_000,
+      })) || '';
+    } catch {
+      briefing = '';
+    }
+    const data = { items, briefing };
+    newsCache.set(cacheKey, { at: Date.now(), data });
+    return res.json(data);
+  } catch (error) {
+    console.error('News failed:', error);
+    return res.status(502).json({ error: 'News could not be loaded. Try again.' });
   }
 });
 
