@@ -192,7 +192,7 @@ export async function chatFollowUp(input: LumenChatInput): Promise<string> {
     ('/api/lumen/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
+    body: JSON.stringify(withMemory(input)),
   });
 
   if (!response.ok) {
@@ -236,6 +236,17 @@ export async function supportChat(input: LumenSupportInput): Promise<string> {
 export interface LumenGeneralInput {
   messages: LumenChatMessage[];
   language: LumenLanguage;
+  memory?: string;
+}
+
+function withMemory(input: LumenGeneralInput): LumenGeneralInput {
+  try {
+    const memory = window.localStorage.getItem('lumenx_memory_facts')?.trim();
+    if (memory) return { ...input, memory: memory.slice(0, 1500) };
+  } catch {
+    /* storage unavailable */
+  }
+  return input;
 }
 
 /** A general conversation with Lumen — ask anything. */
@@ -551,7 +562,7 @@ export async function supportChatStream(input: LumenSupportInput, onChunk: (text
 
 /** General chat with the reply written live, chunk by chunk. */
 export async function generalChatStream(input: LumenGeneralInput, onChunk: (text: string) => void): Promise<string> {
-  return streamRequest('/api/lumen/general-chat', input, onChunk);
+  return streamRequest('/api/lumen/general-chat', withMemory(input), onChunk);
 }
 
 

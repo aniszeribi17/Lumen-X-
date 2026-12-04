@@ -24,6 +24,8 @@ import {
     Ear,
     Newspaper,
     CloudSun,
+    AudioLines,
+    FlaskConical,
   MessageSquareText,
   MoreHorizontal,
   Paperclip,
@@ -188,6 +190,9 @@ function Home() {
   const [talkError, setTalkError] = useState('');
   const [isTalking, setIsTalking] = useState(false);
   const talkRequestIdRef = useRef(0);
+  const [memoryFacts, setMemoryFacts] = useState<string>(() => {
+    try { return window.localStorage.getItem('lumenx_memory_facts') || ''; } catch { return ''; }
+  });
   const [signatureOn, setSignatureOn] = useState<boolean>(() => {
     try { return window.localStorage.getItem('lumenx_signature') !== 'off'; } catch { return true; }
   });
@@ -255,6 +260,7 @@ function Home() {
     const [researchOpen, setResearchOpen] = useState(false);
   const [newsOpen, setNewsOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
+  const [labOpen, setLabOpen] = useState(false);
   const [researchQuestion, setResearchQuestion] = useState('');
   const [researchResult, setResearchResult] = useState<LumenResearchResult | null>(null);
   const [researchError, setResearchError] = useState('');
@@ -514,7 +520,7 @@ function Home() {
     setView('result');
     setErrorMessage('');
     setReadOpen(true);
-    setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false);
+    setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false);
     setSupportOpen(false);
     setImageDoorOpen(false);
     setShieldOpen(false);
@@ -1001,7 +1007,7 @@ function Home() {
   
   const openEar = () => {
     setEarOpen(true);
-    setNewsOpen(false); setWeatherOpen(false);
+    setNewsOpen(false); setWeatherOpen(false); setLabOpen(false);
     setTalkOpen(false);
     setReadOpen(false);
     setOptionsOpen(false);
@@ -1155,7 +1161,7 @@ function Home() {
     setShieldOpen(false);
     setAdvisorOpen(false);
     setResearchOpen(false);
-    setEarOpen(false); setNewsOpen(false); setWeatherOpen(false);
+    setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false);
     setTalkOpen(door === 'chat');
     setStudyOpen(door === 'study');
   };
@@ -1184,7 +1190,7 @@ function Home() {
     setCopied(false);
     setReadOpen(false);
     setTalkOpen(true);
-    setEarOpen(false); setNewsOpen(false); setWeatherOpen(false);
+    setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false);
     setSupportOpen(false);
     setImageDoorOpen(false);
     setShieldOpen(false);
@@ -1455,6 +1461,11 @@ function Home() {
                         </button>
                       </div>
                       <div>
+                        <p className="text-sm font-medium text-foreground">{T.memory_title}</p>
+                        <p className="mt-1 text-sm leading-6 text-muted-foreground">{T.memory_text}</p>
+                        <textarea value={memoryFacts} onChange={(event) => { setMemoryFacts(event.target.value); try { window.localStorage.setItem('lumenx_memory_facts', event.target.value); } catch { /* ignore */ } }} placeholder={T.memory_placeholder} rows={3} maxLength={1500} className="mt-2 w-full rounded-lg border border-border/90 bg-background/40 px-3 py-2 text-sm leading-6 text-foreground" data-testid="input-settings-memory" />
+                      </div>
+                      <div>
                         <p className="text-sm font-medium text-foreground">{T.your_data}</p>
                         <p className="mt-1 text-sm leading-6 text-muted-foreground">{T.your_data_text}</p>
                         <button type="button" onClick={() => { clearAllData(); setDataCleared(true); }} data-testid="button-clear-data" className="mt-2 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10">
@@ -1582,8 +1593,8 @@ function Home() {
               )}
 
             <div className="appear appear-delay-2 w-full">
-                  {(readOpen || supportOpen || imageDoorOpen || shieldOpen || advisorOpen || studyOpen || researchOpen || newsOpen || weatherOpen) && (
-                    <button type="button" onClick={() => { setReadOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); setTalkOpen(true); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); }} data-testid="button-back-to-chat" className="mb-4 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+                  {(readOpen || supportOpen || imageDoorOpen || shieldOpen || advisorOpen || studyOpen || researchOpen || newsOpen || weatherOpen || labOpen) && (
+                    <button type="button" onClick={() => { setReadOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); setTalkOpen(true); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false); }} data-testid="button-back-to-chat" className="mb-4 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
                       <ChevronLeft className="h-4 w-4" strokeWidth={1.7} />
                       {T.nav_chat}
                     </button>
@@ -1714,43 +1725,47 @@ function Home() {
                               </button>
                               {optionsOpen && (
                                 <div className="mt-1 space-y-0.5">
-                                  <button type="button" onClick={() => { setReadOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-read" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setReadOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-read" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Eye className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_read}
                                   </button>
-                                  <button type="button" onClick={() => { setImageDoorOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-image" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setImageDoorOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-image" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <ScanEye className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_image}
                                   </button>
-                                  <button type="button" onClick={() => { setShieldOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-shield" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setShieldOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-shield" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <ShieldAlert className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_shield}
                                   </button>
-                                  <button type="button" onClick={() => { setAdvisorOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-advisor" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setAdvisorOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-advisor" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Compass className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_advisor}
                                   </button>
-                                  <button type="button" onClick={() => { setStudyOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setResearchOpen(false); }} data-testid="button-option-study" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setStudyOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setResearchOpen(false); }} data-testid="button-option-study" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <GraduationCap className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_study}
                                   </button>
-                                  <button type="button" onClick={() => { setResearchOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); }} data-testid="button-option-research" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setResearchOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); }} data-testid="button-option-research" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Search className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_research}
                                   </button>
-                                  <button type="button" onClick={() => { setNewsOpen(true); setTalkOpen(false); setEarOpen(false); setWeatherOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-news" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setNewsOpen(true); setTalkOpen(false); setEarOpen(false); setWeatherOpen(false); setLabOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-news" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Newspaper className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_news}
                                   </button>
-                                  <button type="button" onClick={() => { setWeatherOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); setNewsOpen(false); }} data-testid="button-option-weather" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setWeatherOpen(true); setTalkOpen(false); setEarOpen(false); setLabOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); setNewsOpen(false); }} data-testid="button-option-weather" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <CloudSun className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_weather}
+                                  </button>
+                                  <button type="button" onClick={() => { setLabOpen(true); setTalkOpen(false); setEarOpen(false); setReadOpen(false); setOptionsOpen(false); setSupportOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); setNewsOpen(false); setWeatherOpen(false); }} data-testid="button-option-lab" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                    <FlaskConical className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
+                                    {T.nav_lab}
                                   </button>
                                   <button type="button" onClick={openEar} data-testid="button-option-ear" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Ear className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_ear}
                                   </button>
-                                  <button type="button" onClick={() => { setSupportOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setReadOpen(false); setOptionsOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-support" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                                  <button type="button" onClick={() => { setSupportOpen(true); setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false); setReadOpen(false); setOptionsOpen(false); setImageDoorOpen(false); setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false); }} data-testid="button-option-support" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
                                     <Heart className="h-[18px] w-[18px] text-primary" strokeWidth={1.7} />
                                     {T.nav_support}
                                   </button>
@@ -1868,6 +1883,11 @@ function Home() {
                                   {weatherOpen && (
                       <div className="mb-3">
                         <WeatherDoor language={language} />
+                      </div>
+                    )}
+                                  {labOpen && (
+                      <div className="mb-3">
+                        <LabDoor language={language} />
                       </div>
                     )}
                                   {researchOpen && (
@@ -2659,6 +2679,132 @@ const WEATHER_EMOJI: Record<string, string> = {
   w_snow: '\u2744\uFE0F',
   w_storm: '\u26C8\uFE0F',
 };
+
+
+interface PyodideLike {
+  loadPackage: (names: string[]) => Promise<void>;
+  runPython: (code: string) => { toJs: (opts?: unknown) => { out: string; err: string | null; imgs: string[] } };
+  globals: { set: (name: string, value: unknown) => void };
+}
+
+const LAB_RUNNER = [
+  'import sys, io, base64, contextlib',
+  '_buf = io.StringIO()',
+  '_err = None',
+  'with contextlib.redirect_stdout(_buf):',
+  '    try:',
+  "        exec(compile(USER_CODE, '<lab>', 'exec'), {'__name__': '__main__'})",
+  '    except Exception as e:',
+  '        _err = f"{type(e).__name__}: {e}"',
+  '_imgs = []',
+  'try:',
+  '    import matplotlib.pyplot as _plt',
+  '    for _n in _plt.get_fignums():',
+  '        _fig = _plt.figure(_n)',
+  '        _b = io.BytesIO()',
+  "        _fig.savefig(_b, format='png', dpi=110, bbox_inches='tight')",
+  '        _imgs.append(base64.b64encode(_b.getvalue()).decode())',
+  "    _plt.close('all')",
+  'except Exception:',
+  '    pass',
+  "{'out': _buf.getvalue(), 'err': _err, 'imgs': _imgs}",
+].join('\n');
+
+function LabDoor({ language }: { language: LumenLanguage }) {
+  const T = uiText(language);
+  const [code, setCode] = useState('');
+  const [output, setOutput] = useState('');
+  const [images, setImages] = useState<string[]>([]);
+  const [error, setError] = useState('');
+  const [loadingEngine, setLoadingEngine] = useState(false);
+  const [running, setRunning] = useState(false);
+  const pyRef = useRef<PyodideLike | null>(null);
+
+  const ensureEngine = async (): Promise<PyodideLike> => {
+    if (pyRef.current) return pyRef.current;
+    setLoadingEngine(true);
+    try {
+      const w = window as unknown as { loadPyodide?: (opts: { indexURL: string }) => Promise<PyodideLike> };
+      if (!w.loadPyodide) {
+        await new Promise<void>((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js';
+          script.onload = () => resolve();
+          script.onerror = () => reject(new Error('script load failed'));
+          document.head.appendChild(script);
+        });
+      }
+      if (!w.loadPyodide) throw new Error('engine unavailable');
+      const py = await w.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/' });
+      await py.loadPackage(['numpy', 'matplotlib']);
+      py.runPython("import matplotlib\nmatplotlib.use('Agg')");
+      pyRef.current = py;
+      return py;
+    } finally {
+      setLoadingEngine(false);
+    }
+  };
+
+  const run = async () => {
+    const source = code.trim();
+    if (!source || running) return;
+    setRunning(true);
+    setError('');
+    setOutput('');
+    setImages([]);
+    try {
+      const py = await ensureEngine();
+      py.globals.set('USER_CODE', source);
+      const result = py.runPython(LAB_RUNNER);
+      const obj = result.toJs({ dict_converter: Object.fromEntries });
+      setOutput(obj.out || '');
+      setImages((obj.imgs || []).map((b64: string) => `data:image/png;base64,${b64}`));
+      if (obj.err) setError(obj.err);
+    } catch {
+      setError('The code engine could not start. Check your connection and try again.');
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-lab-door">
+      <div className="flex items-center gap-2 text-accent">
+        <FlaskConical className="h-4 w-4" strokeWidth={1.7} />
+        <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">{T.nav_lab}</h2>
+      </div>
+      <p className="mt-3 text-sm leading-6 text-muted-foreground">{T.lab_intro}</p>
+
+      <textarea value={code} onChange={(event) => setCode(event.target.value)} placeholder={T.lab_placeholder} rows={9} dir="ltr" spellCheck={false} className="mt-4 w-full rounded-lg border border-border/90 bg-background/40 px-3 py-2 font-mono text-xs leading-5 text-foreground" data-testid="input-lab-code" />
+      <button type="button" onClick={() => void run()} disabled={running || loadingEngine || !code.trim()} className="mt-3 h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity disabled:opacity-60" data-testid="button-lab-run">
+        {T.lab_run}
+      </button>
+
+      {loadingEngine && (
+        <div className="mt-4 flex items-center gap-2.5 text-sm text-muted-foreground" aria-live="polite">
+          <span className="thinking-dots" aria-hidden="true"><span /><span /><span /></span>
+          {T.lab_loading}
+        </div>
+      )}
+
+      {error && (
+        <pre dir="ltr" className="mt-4 overflow-x-auto whitespace-pre-wrap rounded-xl border border-destructive/40 bg-destructive/[.06] px-4 py-3 text-left font-mono text-xs leading-5 text-destructive" role="alert">{error}</pre>
+      )}
+
+      {(output || images.length > 0) && (
+        <div className="mt-4">
+          <p className="font-mono-label text-[8px] uppercase tracking-[.16em] text-muted-foreground">{T.lab_output}</p>
+          {output && (
+            <pre dir="ltr" className="mt-2 overflow-x-auto whitespace-pre-wrap rounded-xl border border-border/70 bg-background/35 px-4 py-3 text-left font-mono text-xs leading-5 text-foreground">{output}</pre>
+          )}
+          {images.map((src, i) => (
+            <img key={i} src={src} alt="Chart from your code" className="mt-2 w-full rounded-xl border border-border/70 bg-white" />
+          ))}
+        </div>
+      )}
+    </article>
+  );
+}
 
 function WeatherDoor({ language }: { language: LumenLanguage }) {
   const T = uiText(language);
@@ -4124,6 +4270,63 @@ function GeneralChat({
     window.speechSynthesis.speak(utterance);
   };
 
+  const [voiceMode, setVoiceMode] = useState(false);
+  const voiceModeRef = useRef(false);
+  const spokenIdxRef = useRef(-1);
+
+  const speakForVoiceMode = (text: string, taggedLang: LumenLanguage | undefined, onEnd: () => void) => {
+    if (!('speechSynthesis' in window)) { onEnd(); return; }
+    window.speechSynthesis.cancel();
+    const detected = detectTextLang(text);
+    const spokenLang: LumenLanguage =
+      taggedLang && taggedLang in VOICE_LOCALE
+        ? taggedLang
+        : detected === 'ar' && (language === 'ar' || language === 'dz' || language === 'fa' || language === 'ur')
+          ? language
+          : detected === 'ru' && (language === 'ru' || language === 'uk')
+            ? language
+            : (detected ?? language);
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voice = resolveSpeakVoice(spokenLang);
+    if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
+    else utterance.lang = VOICE_LOCALE[spokenLang];
+    utterance.onend = onEnd;
+    utterance.onerror = onEnd;
+    window.speechSynthesis.speak(utterance);
+  };
+
+  useEffect(() => {
+    if (!voiceMode || isSending || isRecording || isTranscribing) return;
+    const idx = messages.length - 1;
+    const last = messages[idx];
+    if (!last || last.role !== 'assistant' || !last.text || last.artUrl) return;
+    if (spokenIdxRef.current === idx) return;
+    spokenIdxRef.current = idx;
+    const timer = setTimeout(() => {
+      if (!voiceModeRef.current) return;
+      speakForVoiceMode(last.text, last.voiceLang as LumenLanguage | undefined, () => {
+        if (voiceModeRef.current) void startRecording();
+      });
+    }, 350);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, isSending, isRecording, isTranscribing, voiceMode]);
+
+  const toggleVoiceMode = () => {
+    const next = !voiceMode;
+    setVoiceMode(next);
+    voiceModeRef.current = next;
+    if (!next) {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (isRecording) stopRecording();
+      return;
+    }
+    const last = messages[messages.length - 1];
+    if (!last || last.role !== 'assistant') {
+      void startRecording();
+    }
+  };
+
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-general-chat">
       <div className="flex items-center gap-2 text-accent">
@@ -4299,6 +4502,11 @@ function GeneralChat({
         {speechAvailable && (
           <button type="button" onClick={toggleVoice} data-testid="button-talk-mic" aria-label={isRecording ? 'Stop and send voice message' : 'Send a voice message'} className={isRecording ? 'grid h-11 w-11 shrink-0 animate-pulse place-items-center rounded-lg bg-destructive text-destructive-foreground' : 'grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border/90 text-muted-foreground transition-colors hover:text-foreground'}>
             <Mic className="h-4 w-4" strokeWidth={1.9} />
+          </button>
+        )}
+        {speechAvailable && (
+          <button type="button" onClick={toggleVoiceMode} data-testid="button-talk-voice-mode" aria-label={T.voice_mode} aria-pressed={voiceMode} className={voiceMode ? 'grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground' : 'grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border/90 text-muted-foreground transition-colors hover:text-foreground'}>
+            <AudioLines className="h-4 w-4" strokeWidth={1.9} />
           </button>
         )}
         <button type="submit" disabled={isSending || (!input.trim() && !pendingFile && !pendingImage && !pendingVideo)} data-testid="button-send-talk" aria-label="Send message" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">
