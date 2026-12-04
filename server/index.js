@@ -2075,6 +2075,50 @@ app.get('/api/lumen/weather', async (req, res) => {
   }
 });
 
+
+app.post('/api/lumen/translate', async (req, res) => {
+  const body = req.body ?? {};
+  const text = typeof body.text === 'string' ? body.text.trim() : '';
+  const from = body.from === 'auto' || LANGUAGE_CODES.includes(body.from) ? body.from : null;
+  const to = LANGUAGE_CODES.includes(body.to) ? body.to : null;
+  if (!to || from === null || (!text && !body.imageData) || text.length > 4000) {
+    return res.status(400).json({ error: 'Write the text to translate first.' });
+  }
+  let image = null;
+  if (typeof body.imageData === 'string' && body.imageData.startsWith('data:image/')) {
+    try {
+      image = parseImageData(body.imageData);
+    } catch {
+      return res.status(400).json({ error: 'That image could not be read.' });
+    }
+  }
+  const fromLabel = from === 'auto' ? 'the source language (detect it yourself)' : LANGUAGE_LABELS[from];
+  const systemText = `You are a professional translator inside the Lumen X app designed by Anis Zeribi. Translate from ${fromLabel} into ${LANGUAGE_LABELS[to]}. Output ONLY the translation itself: no explanations, no quotation marks around it, no notes. Preserve names, numbers, and line breaks.`;
+  const parts = [];
+  if (image) parts.push({ inlineData: image });
+  parts.push({
+    text: image
+      ? text
+        ? `Translate all the text in this image. The user adds this note: ${text}`
+        : 'Translate all the text in this image.'
+      : text,
+  });
+  try {
+    const out = await raceTextProviders({
+      systemText,
+      contents: [{ role: 'user', parts }],
+      maxTokens: 2048,
+    });
+    if (!out) {
+      return res.status(502).json({ error: "Lumen couldn't translate that. Please try again." });
+    }
+    return res.json({ translation: out.trim() });
+  } catch (error) {
+    console.error('Translate failed:', error);
+    return res.status(502).json({ error: "Lumen couldn't translate that. Please try again." });
+  }
+});
+
 app.post('/api/lumen/research', async (req, res) => {
   const body = req.body ?? {};
   const question = typeof body.question === 'string' ? body.question.trim() : '';
