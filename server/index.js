@@ -12,6 +12,7 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
+import https from 'node:https';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -2050,6 +2051,65 @@ app.post('/api/lumen/read-link', async (req, res) => {
   }
 });
 
+// Weather resilience (added 2026-12-05): the forecast host is unreachable from
+// some networks over IPv6, so weather data is fetched over IPv4 explicitly,
+// with one retry, and a second provider (wttr.in) mapped into the same shape
+// as a fallback. The client contract never changes.
+function fetchJsonV4(url, timeoutMs = 9000) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { family: 4, headers: { 'User-Agent': 'LumenX/1.0 (weather service)', Accept: 'application/json' }, timeout: timeoutMs }, (resp) => {
+      if (resp.statusCode >= 300 && resp.statusCode < 400 && resp.headers.location) {
+        resp.resume();
+        fetchJsonV4(resp.headers.location, timeoutMs).then(resolve, reject);
+        return;
+      }
+      let body = '';
+      resp.setEncoding('utf8');
+      resp.on('data', (chunk) => { body += chunk; });
+      resp.on('end', () => {
+        if (resp.statusCode < 200 || resp.statusCode >= 300) {
+          reject(new Error('HTTP ' + resp.statusCode));
+          return;
+        }
+        try { resolve(JSON.parse(body)); } catch (e) { reject(e); }
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('Request timed out')));
+    req.on('error', reject);
+  });
+}
+
+const WWO_TO_WMO = { '113': 0, '116': 2, '119': 3, '122': 3, '143': 45, '248': 45, '260': 48, '176': 51, '263': 51, '266': 53, '293': 61, '296': 61, '299': 63, '302': 63, '305': 65, '308': 65, '311': 66, '314': 67, '317': 80, '320': 85, '321': 86, '323': 71, '326': 71, '329': 73, '332': 73, '335': 75, '338': 75, '350': 77, '353': 80, '356': 81, '359': 82, '362': 85, '365': 85, '368': 71, '371': 75, '374': 77, '377': 77, '179': 71, '182': 66, '185': 66, '200': 95, '227': 71, '230': 75, '281': 66, '284': 67, '386': 95, '389': 96, '392': 95, '395': 75 };
+
+function mapWttrToWeather(w) {
+  const cc = w && w.current_condition && w.current_condition[0];
+  const days = w && Array.isArray(w.weather) ? w.weather : [];
+  if (!cc || days.length === 0) return null;
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
+  const current = {
+    time: typeof (cc.localObsDateTime || cc.observation_time) === 'string' ? (cc.localObsDateTime || cc.observation_time).replace(' ', 'T') : '',
+    temperature_2m: num(cc.temp_C),
+    relative_humidity_2m: num(cc.humidity),
+    apparent_temperature: num(cc.FeelsLikeC),
+    weather_code: WWO_TO_WMO[String(cc.weatherCode)] ?? 3,
+    wind_speed_10m: num(cc.windspeedKmph),
+  };
+  const daily = { time: [], weather_code: [], temperature_2m_max: [], temperature_2m_min: [], precipitation_probability_max: [] };
+  for (const d of days.slice(0, 5)) {
+    daily.time.push(d.date);
+    const hourly = Array.isArray(d.hourly) ? d.hourly : [];
+    const noon = hourly.length ? hourly[Math.min(4, hourly.length - 1)] : null;
+    daily.weather_code.push(noon ? (WWO_TO_WMO[String(noon.weatherCode)] ?? 3) : 3);
+    daily.temperature_2m_max.push(num(d.maxtempC));
+    daily.temperature_2m_min.push(num(d.mintempC));
+    let rain = null;
+    for (const h of hourly) { const c = num(h.chanceofrain); if (c !== null) rain = rain === null ? c : Math.max(rain, c); }
+    daily.precipitation_probability_max.push(rain);
+  }
+  if (current.temperature_2m === null) return null;
+  return { current, daily };
+}
+
 app.get('/api/lumen/weather', async (req, res) => {
   const city = typeof req.query.city === 'string' ? req.query.city.trim() : '';
   const language = LANGUAGE_CODES.includes(req.query.language) ? req.query.language : 'en';
@@ -2063,12 +2123,25 @@ app.get('/api/lumen/weather', async (req, res) => {
     if (!place) {
       return res.status(404).json({ error: 'That city could not be found.' });
     }
-    const fcRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5`);
-    const fc = await fcRes.json();
-    if (!fc?.current || !fc?.daily) {
-      return res.status(502).json({ error: 'Weather could not be loaded. Try again.' });
+    const fcUrl = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5`;
+    let fc = null;
+    for (let attempt = 0; attempt < 2 && !fc; attempt++) {
+      try {
+        const data = await fetchJsonV4(fcUrl, 9000);
+        if (data && data.current && data.daily) fc = data;
+      } catch { /* one retry, then the fallback provider below */ }
     }
-    return res.json({ name: place.name, country: place.country || '', current: fc.current, daily: fc.daily });
+    if (fc) {
+      return res.json({ name: place.name, country: place.country || '', current: fc.current, daily: fc.daily });
+    }
+    try {
+      const w = await fetchJsonV4(`https://wttr.in/${place.latitude},${place.longitude}?format=j1`, 9000);
+      const mapped = mapWttrToWeather(w);
+      if (mapped) {
+        return res.json({ name: place.name, country: place.country || '', current: mapped.current, daily: mapped.daily });
+      }
+    } catch { /* fall through to the error below */ }
+    return res.status(502).json({ error: 'Weather could not be loaded. Try again.' });
   } catch (error) {
     console.error('Weather failed:', error);
     return res.status(502).json({ error: 'Weather could not be loaded. Try again.' });
