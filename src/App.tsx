@@ -203,21 +203,25 @@ function Home() {
     let enabled = true;
     try { enabled = window.localStorage.getItem('lumenx_signature') !== 'off'; } catch { enabled = true; }
     if (played || !enabled) return;
+    const disarm = () => {
+      window.removeEventListener('pointerdown', play);
+      window.removeEventListener('keydown', play);
+    };
     const play = () => {
       try {
         const audio = new Audio('/dabdoob-hello.mp3');
-        void audio.play().catch(() => { /* the browser refused — stay silent */ });
-        window.sessionStorage.setItem('lumenx_signature_played', '1');
+        void audio.play().then(() => {
+          try { window.sessionStorage.setItem('lumenx_signature_played', '1'); } catch { /* ignore */ }
+          disarm();
+        }).catch(() => {
+          // the browser demands a first touch — arm it and stay silent until then
+          window.addEventListener('pointerdown', play);
+          window.addEventListener('keydown', play);
+        });
       } catch { /* ignore */ }
-      window.removeEventListener('pointerdown', play);
-      window.removeEventListener('keydown', play);
     };
-    window.addEventListener('pointerdown', play);
-    window.addEventListener('keydown', play);
-    return () => {
-      window.removeEventListener('pointerdown', play);
-      window.removeEventListener('keydown', play);
-    };
+    play();
+    return disarm;
   }, []);
 
   useEffect(() => {
