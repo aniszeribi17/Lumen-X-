@@ -30,10 +30,10 @@
       @keyframes splash-clarify { 0% { filter: blur(6px) brightness(0.55); } 45%, 70% { filter: blur(0) brightness(1.05); } 100% { filter: blur(6px) brightness(0.55); } }
       @keyframes splash-beam { 0% { transform: translateX(-160%) skewX(-12deg); } 45%, 100% { transform: translateX(340%) skewX(-12deg); } }
       #lumen-splash .splash-name { color: #f2f5e9; font-family: 'Baloo 2', Inter, system-ui, sans-serif; font-size: 22px; font-weight: 700; letter-spacing: 0.01em; }
-      #lumen-splash .splash-name span { color: #d5ff3d; }
+      #lumen-splash .splash-name span { background: linear-gradient(150deg, #7de4ad 0%, #2eb27e 55%, #0a7a4e 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
       #lumen-splash .splash-tag { color: #9aa48f; font-family: system-ui, sans-serif; font-size: 14px; }
       #lumen-splash .splash-diamonds { display: flex; gap: 12px; }
-      #lumen-splash .splash-diamonds i { width: 9px; height: 9px; background: #d5ff3d; transform: rotate(45deg); opacity: 0.25; animation: splash-diamond 1.2s ease-in-out infinite; }
+      #lumen-splash .splash-diamonds i { width: 9px; height: 9px; background: #2eb27e; transform: rotate(45deg); opacity: 0.25; animation: splash-diamond 1.2s ease-in-out infinite; }
       #lumen-splash .splash-diamonds i:nth-child(2) { animation-delay: 0.18s; }
       #lumen-splash .splash-diamonds i:nth-child(3) { animation-delay: 0.36s; }
       @keyframes splash-diamond { 0%, 100% { opacity: 0.25; box-shadow: 0 0 0 0 rgb(213 255 61 / 0); } 50% { opacity: 1; box-shadow: 0 0 12px 2px rgb(213 255 61 / 0.55); } }
