@@ -887,14 +887,16 @@ app.get('/privacy', (req, res) => {
 </head>
 <body>
 <h1>Lumen X — Privacy Policy</h1>
-<p>Last updated: 29 November 2026</p>
+<p>Last updated: 5 December 2026</p>
 <p>Lumen X is an AI companion app designed by Anis Zeribi. It is available as a web app and through chat bots on Telegram and Facebook Messenger. This policy explains what data Lumen X handles and why.</p>
 <h2>What data we handle</h2>
 <p>When you use Lumen X, you send messages, questions or images so the app can answer you. When you message our Facebook Page, Facebook sends your message and your Page-scoped user ID to our server so the bot can reply to you in the same conversation.</p>
 <h2>How we use it</h2>
 <p>Your message is used only to generate your answer. Messages are processed by AI language-model providers to produce a reply. We do not sell your data, we do not use it for advertising, and we do not build profiles about you.</p>
 <h2>Storage</h2>
-<p>Lumen X has no user accounts and no database of conversations. Chat history used to keep a bot conversation coherent is held temporarily in server memory and is not kept permanently.</p>
+<p>Using Lumen X as a guest needs no account: your chats and settings stay on your device only. If you choose to create an optional account, we store your email address and the chats, projects and settings you sync, in a secured database (Supabase, hosted in the EU), so you can reach them on your other devices. Each account can only access its own data. Chat history used to keep a bot conversation coherent is held temporarily in server memory and is not kept permanently.</p>
+<h2>Deleting your account</h2>
+<p>You can delete your account and all synced data at any time from Settings inside the app (Account → Delete account), or by emailing contact.lumenxai@gmail.com. Deletion is permanent.</p>
 <h2>Your choices</h2>
 <p>You can stop using the bot at any time by simply not messaging the Page. To ask about or delete any data connected to you, contact us at contact.lumenxai@gmail.com.</p>
 <h2>Contact</h2>
@@ -1095,6 +1097,29 @@ async function streamChatReply(res, apiKey, systemText, contents) {
   }
   res.end();
 }
+
+app.post('/api/lumen/delete-account', async (req, res) => {
+  try {
+    const SB_URL = 'https://mcgaqaiwaoennzjbkron.supabase.co';
+    const SB_PUB = 'sb_publishable_OBTnyNKtNU9YKi5Donse9g_0_3Nsc5d';
+    const auth = String(req.headers.authorization || '');
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    if (!token) return res.status(401).json({ error: 'missing_token' });
+    const who = await fetch(SB_URL + '/auth/v1/user', { headers: { apikey: SB_PUB, Authorization: 'Bearer ' + token } });
+    if (!who.ok) return res.status(401).json({ error: 'invalid_token' });
+    const user = await who.json();
+    const serviceKey = process.env.SUPABASE_SERVICE_KEY || '';
+    if (!serviceKey) return res.status(503).json({ error: 'deletion_not_configured' });
+    const del = await fetch(SB_URL + '/auth/v1/admin/users/' + encodeURIComponent(user.id), {
+      method: 'DELETE',
+      headers: { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey },
+    });
+    if (!del.ok) return res.status(502).json({ error: 'delete_failed' });
+    return res.json({ ok: true });
+  } catch (e) {
+    return res.status(500).json({ error: 'delete_error' });
+  }
+});
 
 app.post('/api/lumen/analyze', async (req, res) => {
   const body = req.body ?? {};
