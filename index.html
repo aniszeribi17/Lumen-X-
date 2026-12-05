@@ -29,7 +29,7 @@
       #lumen-splash .splash-logo::after { content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 45%; background: linear-gradient(100deg, transparent, rgb(213 255 61 / 0.35), rgb(255 255 255 / 0.55), transparent); transform: translateX(-160%) skewX(-12deg); animation: splash-beam 1.8s ease-in-out infinite; }
       @keyframes splash-clarify { 0% { filter: blur(6px) brightness(0.55); } 45%, 70% { filter: blur(0) brightness(1.05); } 100% { filter: blur(6px) brightness(0.55); } }
       @keyframes splash-beam { 0% { transform: translateX(-160%) skewX(-12deg); } 45%, 100% { transform: translateX(340%) skewX(-12deg); } }
-      #lumen-splash .splash-name { color: #f2f5e9; font-family: Inter, system-ui, sans-serif; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+      #lumen-splash .splash-name { color: #f2f5e9; font-family: 'Baloo 2', Inter, system-ui, sans-serif; font-size: 22px; font-weight: 700; letter-spacing: 0.01em; }
       #lumen-splash .splash-name span { color: #d5ff3d; }
       #lumen-splash .splash-tag { color: #9aa48f; font-family: system-ui, sans-serif; font-size: 14px; }
       #lumen-splash .splash-diamonds { display: flex; gap: 12px; }
@@ -40,13 +40,13 @@
         </style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="root"></div>
         <div id="lumen-splash" aria-hidden="true">
       <div class="splash-logo"><img src="/icon-512.png" alt="" /></div>
-      <div class="splash-name">lumen <span>x</span></div>
+      <div class="splash-name">LUMEN <span>X</span></div>
       <div class="splash-tag">Your life, clearer.</div>
       <div class="splash-diamonds"><i></i><i></i><i></i></div>
         </div>
