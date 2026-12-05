@@ -125,6 +125,7 @@ select option {
     0 24px 70px -50px rgb(0 0 0 / 0.9);
 }
 
+.font-bubble { font-family: 'Baloo 2', 'Inter', ui-sans-serif, system-ui, sans-serif; }
 .brand-mark {
   background: #d5ff3d;
   color: #0f1015;

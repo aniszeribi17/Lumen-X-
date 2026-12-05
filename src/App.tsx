@@ -225,7 +225,8 @@ function Home() {
       if (trimmed.length > 0) {
         const firstUser = trimmed.find((m) => m.role === 'user');
         const title = (firstUser?.displayText ?? firstUser?.text ?? 'Conversation').slice(0, 60);
-        next = [{ id: currentConvoId, title, at: Date.now(), messages: trimmed }, ...next].slice(0, 30);
+        const existing = prev.find((c) => c.id === currentConvoId);
+        next = [{ id: currentConvoId, title, at: Date.now(), messages: trimmed, projectId: existing?.projectId ?? (activeProjectId ?? undefined) }, ...next].slice(0, 30);
       }
       try {
         window.localStorage.setItem('lumenx_conversations_v1', JSON.stringify({ list: next, currentId: currentConvoId }));
@@ -280,7 +281,7 @@ function Home() {
   const [isEarAnalyzing, setIsEarAnalyzing] = useState(false);
   const [isResearching, setIsResearching] = useState(false);
     const [panelOpen, setPanelOpen] = useState(false);
-  const [panelView, setPanelView] = useState<'menu' | 'projects' | 'settings'>('menu');
+  const [panelView, setPanelView] = useState<'menu' | 'projects' | 'project' | 'settings'>('menu');
   const [authSession, setAuthSession] = useState<LxSession | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'in' | 'up'>('in');
@@ -403,6 +404,70 @@ function Home() {
   });
   const [projectTitle, setProjectTitle] = useState('');
   const [openProjectId, setOpenProjectId] = useState<number | null>(null);
+  const [activeProjectId, setActiveProjectId] = useState<number | null>(null);
+  const [shareDone, setShareDone] = useState(false);
+  const activeProject = activeProjectId !== null ? (projects.find((p) => p.id === activeProjectId) ?? null) : null;
+  const activePanelProject = openProjectId !== null ? (projects.find((p) => p.id === openProjectId) ?? null) : null;
+
+  useEffect(() => {
+    try {
+      if (activeProject) window.localStorage.setItem('lumenx_active_project', JSON.stringify({ title: activeProject.title, note: activeProject.note }));
+      else window.localStorage.removeItem('lumenx_active_project');
+    } catch { /* ignore */ }
+  }, [activeProject]);
+
+  const fmtDate = (at: number | string): string => {
+    try {
+      const tag = language === 'dz' ? 'ar-DZ' : language;
+      return new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(at));
+    } catch { return ''; }
+  };
+
+  const closeAllDoors = () => {
+    setReadOpen(false); setTalkOpen(false); setSupportOpen(false); setImageDoorOpen(false);
+    setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false);
+    setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false); setTranslatorOpen(false);
+  };
+
+  const openAnyDoor = (door: 'read' | 'image' | 'shield' | 'support' | 'advisor' | 'research' | 'news' | 'weather' | 'lab' | 'translator') => {
+    closeAllDoors();
+    if (door === 'read') setReadOpen(true);
+    else if (door === 'image') setImageDoorOpen(true);
+    else if (door === 'shield') setShieldOpen(true);
+    else if (door === 'support') setSupportOpen(true);
+    else if (door === 'advisor') setAdvisorOpen(true);
+    else if (door === 'research') setResearchOpen(true);
+    else if (door === 'news') setNewsOpen(true);
+    else if (door === 'weather') setWeatherOpen(true);
+    else if (door === 'lab') setLabOpen(true);
+    else setTranslatorOpen(true);
+    setPanelOpen(false);
+  };
+
+  const startNewChat = () => {
+    setActiveProjectId(null);
+    clearTalkHistory();
+    openDoorFromPanel('chat');
+  };
+
+  const startProjectChat = (projectId: number) => {
+    setActiveProjectId(projectId);
+    setCurrentConvoId(`convo-${Date.now()}`);
+    setTalkMessages([]);
+    setTalkError('');
+    openDoorFromPanel('chat');
+  };
+
+  const shareApp = async () => {
+    const url = 'https://lumen-x.onrender.com';
+    let shared = false;
+    try {
+      if (navigator.share) { await navigator.share({ title: 'LUMEN X', url }); shared = true; }
+    } catch { /* user closed the share sheet */ }
+    if (!shared) {
+      try { await navigator.clipboard.writeText(url); setShareDone(true); window.setTimeout(() => setShareDone(false), 2000); } catch { /* ignore */ }
+    }
+  };
   const [dataCleared, setDataCleared] = useState(false);
   const statsTapRef = useRef<{ count: number; last: number }>({ count: 0, last: 0 });
   const [statsGateOpen, setStatsGateOpen] = useState(false);
@@ -819,6 +884,7 @@ function Home() {
     const entry = conversations.find((c) => c.id === id);
     if (!entry) return;
     setCurrentConvoId(id);
+    setActiveProjectId(entry.projectId ?? null);
     setTalkMessages(entry.messages.map((m) => ({ ...m, audioUrl: undefined })));
     setTalkError('');
     openDoorFromPanel('chat');
@@ -1325,6 +1391,7 @@ function Home() {
   const deleteProject = (id: number) => {
     saveProjects(projects.filter((project) => project.id !== id));
     if (openProjectId === id) setOpenProjectId(null);
+    if (activeProjectId === id) setActiveProjectId(null);
   };
 
   const updateProjectNote = (id: number, note: string) => {
@@ -1394,8 +1461,8 @@ function Home() {
       <div className="relative z-[1] mx-auto flex min-h-[100dvh] w-full max-w-[1480px] gap-4 px-4 py-4 sm:px-6 lg:gap-6 lg:px-8 lg:py-6">
         <aside className="lumen-rail hidden w-[76px] shrink-0 flex-col items-center justify-between rounded-[22px] py-5 lg:flex">
           <div className="flex flex-col items-center gap-9">
-            <button type="button" onClick={resetWorkspace} data-testid="button-lumen-home" className="brand-mark group grid h-11 w-11 place-items-center rounded-[15px] transition-transform duration-200 hover:-rotate-3 active:scale-95" aria-label="Start a new Lumen analysis">
-              <ScanEye className="h-5 w-5" strokeWidth={1.7} />
+            <button type="button" onClick={resetWorkspace} data-testid="button-lumen-home" className="group grid h-11 w-11 place-items-center rounded-[15px] transition-transform duration-200 hover:-rotate-3 active:scale-95" aria-label="Start a new Lumen analysis">
+              <img src="/lumen-logo.png" alt="LUMEN X" className="h-11 w-11 rounded-[15px]" />
             </button>
             <div className="flex flex-col items-center gap-5 text-muted-foreground">
               <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary" title="Analysis workspace">
@@ -1415,11 +1482,9 @@ function Home() {
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="appear flex items-center justify-between border-b border-border/70 pb-4 lg:pb-5">
             <button type="button" onClick={resetWorkspace} data-testid="button-lumen-home-mobile" className="group flex items-center gap-3 text-left lg:pointer-events-none" aria-label="Start a new Lumen analysis">
-              <span className="brand-mark grid h-9 w-9 place-items-center rounded-xl lg:hidden">
-                <ScanEye className="h-[17px] w-[17px]" strokeWidth={1.7} />
-              </span>
+              <img src="/lumen-logo.png" alt="LUMEN X" className="h-9 w-9 rounded-xl lg:hidden" />
               <span>
-                <span className="block font-display text-[1.18rem] font-semibold leading-none tracking-[-0.045em] text-foreground">lumen <span className="text-primary">x</span></span>
+                <span className="block font-bubble text-[1.18rem] font-bold leading-none text-foreground">LUMEN <span className="text-primary">X</span></span>
                 <span className="mt-1 block font-mono-label text-[8px] uppercase tracking-[.21em] text-muted-foreground">a private lens for clarity</span>
                             <span>By Anis Zeribi</span>
                 
@@ -1463,10 +1528,8 @@ function Home() {
               <div className={`absolute top-0 flex h-full w-[86%] max-w-[340px] flex-col bg-[#0a0b0a] p-5 ${RTL_LANGS.has(language) ? 'right-0 border-l border-border/70' : 'left-0 border-r border-border/70'}`} dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'}>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2.5">
-                    <span className="brand-mark grid h-9 w-9 place-items-center rounded-xl">
-                      <ScanEye className="h-[17px] w-[17px]" strokeWidth={1.7} />
-                    </span>
-                    <span className="font-display text-[1.05rem] font-semibold leading-none tracking-[-0.045em] text-foreground">lumen <span className="text-primary">x</span></span>
+                    <img src="/lumen-logo.png" alt="LUMEN X" className="h-9 w-9 rounded-xl" />
+                    <span className="font-bubble text-[1.05rem] font-bold leading-none text-foreground">LUMEN <span className="text-primary">X</span></span>
                   </span>
                   <button type="button" onClick={() => setPanelOpen(false)} data-testid="button-close-panel" aria-label="Close the panel" className="grid h-9 w-9 place-items-center rounded-lg border border-border/90 text-muted-foreground transition-colors hover:text-foreground">
                     <X className="h-4 w-4" strokeWidth={1.7} />
@@ -1475,9 +1538,13 @@ function Home() {
 
                 {panelView === 'menu' && (
                   <>
-                    <button type="button" onClick={() => { resetWorkspace(); setPanelOpen(false); }} data-testid="button-panel-new-read" className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-xs font-bold uppercase tracking-[.04em] text-primary-foreground transition-all duration-200 hover:bg-primary/90 active:scale-[.98]">
+                    <button type="button" onClick={startNewChat} data-testid="button-panel-new-chat" className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground transition-all duration-200 hover:bg-primary/90 active:scale-[.98]">
                       <Plus className="h-4 w-4" strokeWidth={1.9} />
-                      New Read
+                      {T.nav_new_chat}
+                    </button>
+                    <button type="button" onClick={() => { resetWorkspace(); setPanelOpen(false); }} data-testid="button-panel-new-read" className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-border/90 px-4 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
+                      <ScanSearch className="h-3.5 w-3.5" strokeWidth={1.8} />
+                      {T.nav_read}
                     </button>
                     <div className="mt-5 space-y-1.5">
                       <button type="button" onClick={() => openDoorFromPanel('chat')} data-testid="button-panel-chat" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
@@ -1495,18 +1562,35 @@ function Home() {
                       </button>
                     </div>
                     <div className="mt-6 flex items-center gap-2 text-accent">
+                      <Sparkles className="h-4 w-4" strokeWidth={1.7} />
+                      <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em]">{T.services_label}</h3>
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-1.5">
+                      <button type="button" onClick={() => openAnyDoor('read')} data-testid="button-panel-door-read" className="flex items-center gap-2 rounded-lg border border-border/60 px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"><Eye className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} /><span className="truncate">{T.nav_read}</span></button>
+                      <button type="button" onClick={() => openAnyDoor('image')} data-testid="button-panel-door-image" className="flex items-center gap-2 rounded-lg border border-border/60 px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"><ScanEye className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} /><span className="truncate">{T.nav_image}</span></button>
+                      <button type="button" onClick={() => openAnyDoor('shield')} data-testid="button-panel-door-shield" className="flex items-center gap-2 rounded-lg border border-border/60 px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"><ShieldAlert className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} /><span className="truncate">{T.nav_shield}</span></button>
+                      <button type="button" onClick={() => openAnyDoor('support')} data-testid="button-panel-door-support" className="flex items-center gap-2 rounded-lg border border-border/60 px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"><Heart className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} /><span className="truncate">{T.nav_support}</span></button>
+                      <button type="button" onClick={() => openAnyDoor('advisor')} data-testid="button-panel-door-advisor" className="flex items-center gap-2 rounded-lg border border-border/60 px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"><Compass className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} /><span className="truncate">{T.nav_advisor}</span></button>
+                      <button type="button" onClick={() => openAnyDoor('research')} data-testid="button-panel-door-research" className="flex items-center gap-2 rounded-lg border border-border/60 px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"><Search className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} /><span className="truncate">{T.nav_research}</span></button>
+                      <button type="button" onClick={() => { openEar(); setPanelOpen(false); }} data-testid="button-panel-door-ear" className="flex items-center gap-2 rounded-lg border border-border/60 px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"><Ear className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} /><span className="truncate">{T.nav_ear}</span></button>
+                      <button type="button" onClick={() => openAnyDoor('news')} data-testid="button-panel-door-news" className="flex items-center gap-2 rounded-lg border border-border/60 px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"><Newspaper className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} /><span className="truncate">{T.nav_news}</span></button>
+                      <button type="button" onClick={() => openAnyDoor('weather')} data-testid="button-panel-door-weather" className="flex items-center gap-2 rounded-lg border border-border/60 px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"><CloudSun className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} /><span className="truncate">{T.nav_weather}</span></button>
+                      <button type="button" onClick={() => openAnyDoor('lab')} data-testid="button-panel-door-lab" className="flex items-center gap-2 rounded-lg border border-border/60 px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"><FlaskConical className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} /><span className="truncate">{T.nav_lab}</span></button>
+                      <button type="button" onClick={() => openAnyDoor('translator')} data-testid="button-panel-door-translator" className="flex items-center gap-2 rounded-lg border border-border/60 px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"><Languages className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} /><span className="truncate">{T.nav_translator}</span></button>
+                    </div>
+                    <div className="mt-6 flex items-center gap-2 text-accent">
                       <MessageSquareText className="h-4 w-4" strokeWidth={1.7} />
                       <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em]">{T.conversations}</h3>
                     </div>
-                    <div className="mt-2 space-y-1">
+                    <div className="mt-2 max-h-[30vh] space-y-1 overflow-y-auto">
                       {conversations.length === 0 && (
                         <p className="px-1 py-2 text-sm leading-6 text-muted-foreground">Nothing saved yet. Your conversations will appear here.</p>
                       )}
-                      {conversations.slice(0, 8).map((entry) => (
+                      {conversations.map((entry) => (
                         <div key={entry.id} className="flex items-center gap-1">
                           <button type="button" onClick={() => openConversation(entry.id)} className="block min-w-0 flex-1 rounded-lg px-3 py-2 text-left transition-colors hover:bg-secondary">
                             <span className={`block truncate text-sm font-medium ${entry.id === currentConvoId ? 'text-primary' : 'text-foreground'}`} dir="auto">{entry.title}</span>
-                            <span className="mt-0.5 block text-[11px] text-muted-foreground">{new Date(entry.at).toLocaleDateString()} · {entry.messages.length}</span>
+                            <span className="mt-0.5 block text-[11px] text-muted-foreground">{fmtDate(entry.at)} · {entry.messages.length}</span>
                           </button>
                           <button type="button" onClick={() => deleteConversation(entry.id)} aria-label="Delete this conversation" className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:text-destructive">
                             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
@@ -1525,9 +1609,30 @@ function Home() {
                       {history.slice(0, 20).map((entry) => (
                         <button key={entry.id} type="button" onClick={() => { restoreRead(entry); setPanelOpen(false); }} className="block w-full rounded-lg px-3 py-2 text-left transition-colors hover:bg-secondary">
                           <span className="block truncate text-sm font-medium text-foreground" dir="auto">{entry.prompt || 'Image read'}</span>
-                          <span className="mt-0.5 block text-[11px] text-muted-foreground">{new Date(entry.at).toLocaleDateString()} · {entry.mode}</span>
+                          <span className="mt-0.5 block text-[11px] text-muted-foreground">{fmtDate(entry.at)} · {entry.mode}</span>
                         </button>
                       ))}
+                    </div>
+                    <div className="mt-5 space-y-1.5 border-t border-border/70 pt-4">
+                      {authSession ? (
+                        <button type="button" onClick={() => setPanelView('settings')} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                          {authSession.user.avatar ? (
+                            <img src={authSession.user.avatar} alt="" className="h-6 w-6 rounded-full object-cover" />
+                          ) : (
+                            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/15 text-[11px] font-bold text-primary">{(authSession.user.name || authSession.user.email || 'L').charAt(0).toUpperCase()}</span>
+                          )}
+                          <span className="min-w-0 flex-1 truncate text-left">{authSession.user.name || authSession.user.email}</span>
+                        </button>
+                      ) : (
+                        <button type="button" onClick={() => openAuth('in')} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                          <LogOut className="h-4 w-4 rotate-180 text-accent" strokeWidth={1.7} />
+                          {T.sign_in}
+                        </button>
+                      )}
+                      <button type="button" onClick={() => void shareApp()} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                        <Share2 className="h-4 w-4 text-accent" strokeWidth={1.7} />
+                        {T.share_app}{shareDone ? ' ✓' : ''}
+                      </button>
                     </div>
                     <div className="mt-4 flex items-center gap-2 border-t border-border/70 pt-4">
                       <button type="button" onClick={() => openDoorFromPanel('chat')} data-testid="button-panel-bottom-chat" className="flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-xs font-bold uppercase tracking-[.04em] text-primary-foreground transition-all duration-200 hover:bg-primary/90 active:scale-[.98]">
@@ -1561,21 +1666,54 @@ function Home() {
                       )}
                       {projects.map((project) => (
                         <div key={project.id} className="rounded-xl border border-border/70 bg-background/40 px-3.5 py-3">
-                          <button type="button" onClick={() => setOpenProjectId(openProjectId === project.id ? null : project.id)} className="block w-full text-left">
+                          <button type="button" onClick={() => { setOpenProjectId(project.id); setPanelView('project'); }} className="block w-full text-left">
                             <span className="block truncate text-sm font-semibold text-foreground" dir="auto">{project.title}</span>
-                            <span className="mt-0.5 block text-[11px] text-muted-foreground">{new Date(project.at).toLocaleDateString()}</span>
+                            <span className="mt-0.5 block text-[11px] text-muted-foreground">{fmtDate(project.at)} · {conversations.filter((c) => c.projectId === project.id).length}</span>
                           </button>
-                          {openProjectId === project.id && (
-                            <div className="mt-3">
-                              <textarea value={project.note} onChange={(event) => updateProjectNote(project.id, event.target.value)} data-testid={`input-project-note-${project.id}`} dir="auto" placeholder={T.project_notes_ph} maxLength={4000} rows={4} className="w-full resize-y rounded-lg border border-border/90 bg-background/40 px-3 py-2.5 text-sm leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50" />
-                              <button type="button" onClick={() => deleteProject(project.id)} data-testid={`button-delete-project-${project.id}`} className="mt-2 flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10">
-                                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.7} />
-                                Delete project
-                              </button>
-                            </div>
-                          )}
                         </div>
                       ))}
+                    </div>
+                  </>
+                )}
+
+                {panelView === 'project' && activePanelProject && (
+                  <>
+                    <button type="button" onClick={() => setPanelView('projects')} data-testid="button-project-back" className="mt-5 flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+                      <ChevronLeft className="h-4 w-4" strokeWidth={1.7} />
+                      Back
+                    </button>
+                    <h3 className="mt-4 truncate text-base font-semibold text-foreground" dir="auto">{activePanelProject.title}</h3>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">{fmtDate(activePanelProject.at)}</p>
+                    <button type="button" onClick={() => startProjectChat(activePanelProject.id)} data-testid="button-project-new-chat" className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-xs font-bold uppercase tracking-[.04em] text-primary-foreground transition-all duration-200 hover:bg-primary/90 active:scale-[.98]">
+                      <Plus className="h-4 w-4" strokeWidth={1.9} />
+                      {T.new_chat_project}
+                    </button>
+                    <div className="mt-6 flex items-center gap-2 text-accent">
+                      <MessageSquareText className="h-4 w-4" strokeWidth={1.7} />
+                      <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em]">{T.conversations}</h3>
+                    </div>
+                    <div className="mt-2 space-y-1">
+                      {conversations.filter((c) => c.projectId === activePanelProject.id).length === 0 && (
+                        <p className="px-1 py-2 text-sm leading-6 text-muted-foreground">Nothing here yet. Start the first chat in this project above.</p>
+                      )}
+                      {conversations.filter((c) => c.projectId === activePanelProject.id).map((entry) => (
+                        <div key={entry.id} className="flex items-center gap-1">
+                          <button type="button" onClick={() => openConversation(entry.id)} className="block min-w-0 flex-1 rounded-lg px-3 py-2 text-left transition-colors hover:bg-secondary">
+                            <span className={`block truncate text-sm font-medium ${entry.id === currentConvoId ? 'text-primary' : 'text-foreground'}`} dir="auto">{entry.title}</span>
+                            <span className="mt-0.5 block text-[11px] text-muted-foreground">{fmtDate(entry.at)} · {entry.messages.length}</span>
+                          </button>
+                          <button type="button" onClick={() => deleteConversation(entry.id)} aria-label="Delete this conversation" className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:text-destructive">
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-5 min-h-0 flex-1 overflow-y-auto">
+                      <textarea value={activePanelProject.note} onChange={(event) => updateProjectNote(activePanelProject.id, event.target.value)} data-testid={`input-project-note-${activePanelProject.id}`} dir="auto" placeholder={T.project_notes_ph} maxLength={4000} rows={4} className="w-full resize-y rounded-lg border border-border/90 bg-background/40 px-3 py-2.5 text-sm leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50" />
+                      <button type="button" onClick={() => { deleteProject(activePanelProject.id); setPanelView('projects'); }} data-testid={`button-delete-project-${activePanelProject.id}`} className="mt-2 flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10">
+                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.7} />
+                        Delete project
+                      </button>
                     </div>
                   </>
                 )}
@@ -2019,6 +2157,15 @@ function Home() {
                           )}
                           {talkOpen && (
                 <div className="mb-3">
+                  {activeProject && (
+                    <div className="mb-3 flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/[.06] px-3.5 py-2.5">
+                      <Folder className="h-4 w-4 shrink-0 text-primary" strokeWidth={1.8} />
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground" dir="auto">{activeProject.title}</span>
+                      <button type="button" onClick={() => { setActiveProjectId(null); clearTalkHistory(); }} aria-label="Leave this project" className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:text-foreground">
+                        <X className="h-3.5 w-3.5" strokeWidth={2} />
+                      </button>
+                    </div>
+                  )}
                   <GeneralChat
                     messages={talkMessages}
                     input={talkInput}
@@ -2976,6 +3123,7 @@ interface StoredConversation {
   title: string;
   at: number;
   messages: LumenChatMessage[];
+  projectId?: number;
 }
 
 let talkStoreCache: { list: StoredConversation[]; currentId: string; messages: LumenChatMessage[] } | null = null;
@@ -4960,11 +5108,14 @@ function GeneralChat({
       <div className="relative flex flex-col items-center pt-2 text-center">
         <img src="/dabdoob-face.png" alt="Lumen X" className="h-24 w-24 rounded-full border-2 border-primary object-cover shadow-[0_0_50px_rgba(163,230,53,0.25)]" />
         <div className="mt-4 rounded-2xl border border-white/10 bg-black/40 px-6 py-3">
-          <h2 className="text-lg font-bold leading-tight text-white">Lumen X</h2>
+          <h2 className="font-bubble text-xl font-bold leading-tight text-white">LUMEN X</h2>
           <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-white/60">
             {isSending ? (<>{workingDots}<span>{T.is_working}</span></>) : (<span>{T.tagline}</span>)}
           </p>
         </div>
+        <button type="button" onClick={onClearHistory} data-testid="button-talk-new-top" aria-label={T.nav_new_chat} className="absolute left-0 top-0 grid h-11 w-11 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary/40">
+          <Plus className="h-5 w-5" strokeWidth={1.9} />
+        </button>
         {speechAvailable && (
           <button type="button" onClick={openCall} data-testid="button-talk-call" aria-label={T.voice_mode} className="absolute right-0 top-0 grid h-11 w-11 place-items-center rounded-full bg-primary text-primary-foreground transition-transform duration-200 hover:-translate-y-0.5">
             <Phone className="h-5 w-5" strokeWidth={1.9} />
@@ -4983,14 +5134,6 @@ function GeneralChat({
               {isAnalyzing ? T.analyzing : T.analyze_convo}
             </button>
           )}
-          <button type="button" onClick={onClearHistory} data-testid="button-talk-new" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/40">
-            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-            {T.nav_new_chat}
-          </button>
-          <button type="button" onClick={() => downloadTextFile('lumen-x-conversation.txt', messages.map((m) => `${m.role === 'user' ? T.you : T.lumen}:\n${m.displayText ?? m.text}`).join('\n\n'))} data-testid="button-talk-download-convo" className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/40">
-            <Download className="h-3.5 w-3.5" strokeWidth={1.8} />
-            {T.download}
-          </button>
         </div>
       )}
 
@@ -4999,7 +5142,7 @@ function GeneralChat({
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 font-mono-label text-[8px] uppercase tracking-[.16em] text-muted-foreground">
               <Sparkles className="h-3 w-3" strokeWidth={1.8} />
-              Conversation analysis
+              Analysis
             </span>
             <button type="button" onClick={() => setAnalysisText('')} aria-label="Close the analysis" className="grid h-6 w-6 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:text-foreground">
               <X className="h-3 w-3" strokeWidth={2} />
@@ -5181,7 +5324,7 @@ function GeneralChat({
             <img src="/dabdoob-face.png" alt="Lumen X" className="relative h-40 w-40 rounded-full border-2 border-primary object-cover shadow-[0_0_60px_rgba(163,230,53,0.3)]" />
           </div>
           <div className="mt-6 rounded-2xl border border-white/10 bg-white/[.05] px-6 py-3 text-center">
-            <h3 className="text-xl font-bold leading-tight text-white">Lumen X</h3>
+            <h3 className="font-bubble text-2xl font-bold leading-tight text-white">LUMEN X</h3>
             <p className="mt-1 flex items-center justify-center gap-1.5 text-sm text-white/60">
               {isRecording ? (<span>{T.ear_listening}</span>) : isTranscribing ? (<span>{T.transcribing}</span>) : isSending ? (<>{workingDots}<span>{T.is_working}</span></>) : callSpeaking ? (<span>{T.call_speaking}</span>) : callMuted ? (<span>{T.call_muted}</span>) : (<span>{T.call_ready}</span>)}
             </p>

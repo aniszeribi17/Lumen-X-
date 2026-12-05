@@ -241,8 +241,16 @@ export interface LumenGeneralInput {
 
 function withMemory(input: LumenGeneralInput): LumenGeneralInput {
   try {
+    const parts: string[] = [];
     const memory = window.localStorage.getItem('lumenx_memory_facts')?.trim();
-    if (memory) return { ...input, memory: memory.slice(0, 1500) };
+    if (memory) parts.push(memory);
+    const rawProject = window.localStorage.getItem('lumenx_active_project');
+    if (rawProject) {
+      const project = JSON.parse(rawProject) as { title?: string; note?: string };
+      const note = (project.note ?? '').trim();
+      if (project.title) parts.push(`The user is chatting inside their project "${project.title}".${note ? ` Project notes: ${note}` : ''} Keep your answers relevant to this project.`);
+    }
+    if (parts.length > 0) return { ...input, memory: parts.join('\n').slice(0, 2000) };
   } catch {
     /* storage unavailable */
   }
