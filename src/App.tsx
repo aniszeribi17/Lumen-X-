@@ -1,4 +1,5 @@
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react';
+import { initAuth, onAuthChange, signInEmail, signUpEmail, signInOAuth, sendPasswordReset, signOut as authSignOut, pullCloud, pushCloud, type LxSession } from './auth';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -51,6 +52,7 @@ import {
   VolumeX,
     ScrollText,
   Globe,
+  LogOut,
 } from 'lucide-react';
 
 const BRAND_PATHS: Record<string, string> = {
@@ -279,6 +281,117 @@ function Home() {
   const [isResearching, setIsResearching] = useState(false);
     const [panelOpen, setPanelOpen] = useState(false);
   const [panelView, setPanelView] = useState<'menu' | 'projects' | 'settings'>('menu');
+  const [authSession, setAuthSession] = useState<LxSession | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'in' | 'up'>('in');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authNote, setAuthNote] = useState('');
+  const [authProviders, setAuthProviders] = useState<{ facebook: boolean; google: boolean }>({ facebook: false, google: false });
+  const [deleteArm, setDeleteArm] = useState(false);
+  const authSessionRef = useRef<LxSession | null>(null);
+  const SYNC_KEYS = ['lumenx_conversations_v1', 'lumen-x-projects', 'lumen-x-history', 'lumenx_memory_facts', 'lumenx_signature', 'lumenx_voice_uri', 'lumenx_voice_kind'];
+  const syncSnapshot = (): { store: Record<string, string | null>; updatedAt: number } => {
+    const store: Record<string, string | null> = {};
+    for (const k of SYNC_KEYS) { try { store[k] = window.localStorage.getItem(k); } catch { store[k] = null; } }
+    return { store, updatedAt: Date.now() };
+  };
+  const syncHash = (store: Record<string, string | null>): string => {
+    let h = 0; const s = JSON.stringify(store);
+    for (let i = 0; i < s.length; i++) { h = ((h << 5) - h + s.charCodeAt(i)) | 0; }
+    return String(h);
+  };
+  useEffect(() => {
+    void initAuth();
+    const off = onAuthChange((s) => { authSessionRef.current = s; setAuthSession(s); });
+    return off;
+  }, []);
+  useEffect(() => {
+    if (!authSession) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const cloud = await pullCloud();
+        let meta: { updatedAt?: number; hash?: string } = {};
+        try { const raw = window.localStorage.getItem('lumenx_sync_meta_v1'); if (raw) meta = JSON.parse(raw) as { updatedAt?: number; hash?: string }; } catch { meta = {}; }
+        if (!cancelled && cloud && cloud.store && typeof cloud.updatedAt === 'number' && cloud.updatedAt > (meta.updatedAt || 0)) {
+          for (const k of SYNC_KEYS) {
+            const v = cloud.store[k];
+            try { if (typeof v === 'string') window.localStorage.setItem(k, v); } catch { /* ignore */ }
+          }
+          try { window.localStorage.setItem('lumenx_sync_meta_v1', JSON.stringify({ updatedAt: cloud.updatedAt, hash: syncHash(cloud.store) })); } catch { /* ignore */ }
+          const appliedKey = 'lumenx_applied_' + authSession.user.id;
+          let applied = '';
+          try { applied = window.sessionStorage.getItem(appliedKey) || ''; } catch { /* ignore */ }
+          if (!applied) {
+            try { window.sessionStorage.setItem(appliedKey, '1'); } catch { /* ignore */ }
+            window.location.reload();
+            return;
+          }
+        }
+        if (!cancelled) {
+          const snap = syncSnapshot();
+          await pushCloud(snap);
+          try { window.localStorage.setItem('lumenx_sync_meta_v1', JSON.stringify({ updatedAt: snap.updatedAt, hash: syncHash(snap.store) })); } catch { /* ignore */ }
+        }
+      } catch { /* sync is best-effort */ }
+    })();
+    const timer = window.setInterval(async () => {
+      if (!authSessionRef.current) return;
+      try {
+        const snap = syncSnapshot();
+        const hash = syncHash(snap.store);
+        let meta: { hash?: string } = {};
+        const metaRaw = window.localStorage.getItem('lumenx_sync_meta_v1');
+        if (metaRaw) meta = JSON.parse(metaRaw) as { hash?: string };
+        if (meta.hash !== hash) {
+          const ok = await pushCloud(snap);
+          if (ok) window.localStorage.setItem('lumenx_sync_meta_v1', JSON.stringify({ updatedAt: snap.updatedAt, hash }));
+        }
+      } catch { /* best-effort */ }
+    }, 25000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [authSession]);
+  const openAuth = (mode: 'in' | 'up') => {
+    setAuthMode(mode); setAuthNote(''); setAuthOpen(true);
+    fetch('https://mcgaqaiwaoennzjbkron.supabase.co/auth/v1/settings', { headers: { apikey: 'sb_publishable_OBTnyNKtNU9YKi5Donse9g_0_3Nsc5d' } })
+      .then((r) => r.json())
+      .then((d) => { const e = (d && d.external) || {}; setAuthProviders({ facebook: !!e.facebook, google: !!e.google }); })
+      .catch(() => { /* keep defaults */ });
+  };
+  const submitAuth = async (event: FormEvent) => {
+    event.preventDefault();
+    if (authBusy) return;
+    setAuthBusy(true); setAuthNote('');
+    try {
+      if (authMode === 'in') { await signInEmail(authEmail.trim(), authPassword); setAuthOpen(false); }
+      else {
+        const res = await signUpEmail(authEmail.trim(), authPassword);
+        if (res.needsConfirm) { setAuthNote(T.check_email); setAuthMode('in'); }
+        else setAuthOpen(false);
+      }
+    } catch (err) { setAuthNote(err instanceof Error ? err.message : String(err)); }
+    setAuthBusy(false);
+  };
+  const forgotAuth = async () => {
+    if (authBusy) return;
+    if (!authEmail.trim()) { setAuthNote(T.email_label); return; }
+    setAuthBusy(true);
+    try { await sendPasswordReset(authEmail.trim()); setAuthNote(T.reset_sent); } catch (err) { setAuthNote(err instanceof Error ? err.message : String(err)); }
+    setAuthBusy(false);
+  };
+  const deleteAccount = async () => {
+    const s = authSessionRef.current; if (!s) return;
+    if (!deleteArm) { setDeleteArm(true); return; }
+    try {
+      const r = await fetch('/api/lumen/delete-account', { method: 'POST', headers: { Authorization: 'Bearer ' + s.accessToken } });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      for (const k of SYNC_KEYS) { try { window.localStorage.removeItem(k); } catch { /* ignore */ } }
+      await authSignOut();
+      window.location.reload();
+    } catch { setDeleteArm(false); }
+  };
   const [projects, setProjects] = useState<LumenProject[]>(() => {
     try {
       const raw = window.localStorage.getItem('lumen-x-projects');
@@ -1476,6 +1589,37 @@ function Home() {
                     <h3 className="mt-4 font-mono-label text-[9px] uppercase tracking-[.18em] text-accent">{T.nav_settings}</h3>
                     <div className="mt-4 min-h-0 flex-1 space-y-5 overflow-y-auto">
                       <div>
+                        <p className="text-sm font-medium text-foreground">{T.account}</p>
+                        {authSession ? (
+                          <div className="mt-2 rounded-xl border border-border/90 bg-background/40 p-3">
+                            <div className="flex items-center gap-3">
+                              {authSession.user.avatar ? (
+                                <img src={authSession.user.avatar} alt="" className="h-10 w-10 rounded-full object-cover" />
+                              ) : (
+                                <span className="grid h-10 w-10 place-items-center rounded-full bg-primary/15 text-sm font-bold text-primary">{(authSession.user.name || authSession.user.email || 'L').charAt(0).toUpperCase()}</span>
+                              )}
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-medium text-foreground">{authSession.user.name || authSession.user.email}</p>
+                                <p className="truncate text-xs text-muted-foreground">{authSession.user.email}</p>
+                              </div>
+                            </div>
+                            <p className="mt-2 text-xs leading-5 text-muted-foreground">{T.synced_note}</p>
+                            <div className="mt-3 flex gap-2">
+                              <button type="button" onClick={() => { void authSignOut(); }} className="flex h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-border/90 px-3 text-sm text-foreground"><LogOut className="h-4 w-4" strokeWidth={1.7} />{T.sign_out}</button>
+                              <button type="button" onClick={() => { void deleteAccount(); }} className="flex h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-red-500/40 px-3 text-sm text-red-400"><Trash2 className="h-4 w-4" strokeWidth={1.7} />{T.delete_account}{deleteArm ? ' ?' : ''}</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="mt-2 rounded-xl border border-border/90 bg-background/40 p-3">
+                            <p className="text-xs leading-5 text-muted-foreground">{T.guest_note}</p>
+                            <div className="mt-3 flex gap-2">
+                              <button type="button" onClick={() => openAuth('in')} className="h-9 flex-1 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground">{T.sign_in}</button>
+                              <button type="button" onClick={() => openAuth('up')} className="h-9 flex-1 rounded-lg border border-border/90 px-3 text-sm text-foreground">{T.create_account}</button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                      <div>
                         <p className="text-sm font-medium text-foreground">Language</p>
                         <div className="mt-2 space-y-1">
                           {([
@@ -2208,6 +2352,44 @@ function Home() {
           </footer>
         </div>
       </div>
+      {authOpen && (
+        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/70 sm:items-center sm:p-6" role="dialog" aria-modal="true">
+          <div className="w-full max-w-sm rounded-t-3xl border border-border/80 bg-[#101214] p-5 sm:rounded-3xl">
+            <div className="flex items-start justify-between">
+              <img src="/dabdoob-face.png" alt="" className="h-14 w-14 rounded-full object-cover" />
+              <button type="button" onClick={() => setAuthOpen(false)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full border border-border/80 text-muted-foreground"><X className="h-4 w-4" strokeWidth={1.8} /></button>
+            </div>
+            <h3 className="mt-3 text-lg font-semibold text-foreground">{authMode === 'in' ? T.auth_title_in : T.auth_title_up}</h3>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">{T.guest_note}</p>
+            {(authProviders.facebook || authProviders.google) && (
+              <div className="mt-4 space-y-2">
+                {authProviders.facebook && (
+                  <button type="button" onClick={() => signInOAuth('facebook')} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#1877F2] px-3 text-sm font-medium text-white"><BrandIcon d={BRAND_PATHS['facebook']} className="h-4 w-4 text-white" />{T.continue_facebook}</button>
+                )}
+                {authProviders.google && (
+                  <button type="button" onClick={() => signInOAuth('google')} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-white px-3 text-sm font-medium text-[#1f1f1f]"><span className="text-base font-extrabold text-[#4285F4]">G</span>{T.continue_google}</button>
+                )}
+              </div>
+            )}
+            <form onSubmit={submitAuth} className="mt-4 space-y-2">
+              <label className="block">
+                <span className="text-xs text-muted-foreground">{T.email_label}</span>
+                <input type="email" required value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} autoComplete="email" className="mt-1 h-11 w-full rounded-xl border border-border/90 bg-background/50 px-3 text-sm text-foreground" />
+              </label>
+              <label className="block">
+                <span className="text-xs text-muted-foreground">{T.password_label}</span>
+                <input type="password" required minLength={6} value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} autoComplete={authMode === 'in' ? 'current-password' : 'new-password'} className="mt-1 h-11 w-full rounded-xl border border-border/90 bg-background/50 px-3 text-sm text-foreground" />
+              </label>
+              {authNote && <p className="text-xs leading-5 text-amber-300">{authNote}</p>}
+              <button type="submit" disabled={authBusy} className="h-11 w-full rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">{authMode === 'in' ? T.sign_in : T.create_account}</button>
+            </form>
+            <div className="mt-3 flex items-center justify-between text-xs">
+              <button type="button" onClick={() => { setAuthMode(authMode === 'in' ? 'up' : 'in'); setAuthNote(''); }} className="font-medium text-primary">{authMode === 'in' ? T.create_account : T.sign_in}</button>
+              {authMode === 'in' && (<button type="button" onClick={() => { void forgotAuth(); }} className="text-muted-foreground">{T.forgot_password}</button>)}
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
