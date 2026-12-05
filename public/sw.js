@@ -1,5 +1,5 @@
-const CACHE = 'lumenx-shell-v1';
-const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/x-logo.png'];
+const CACHE = 'lumenx-shell-v2';
+const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/dabdoob-face.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
