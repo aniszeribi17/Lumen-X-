@@ -230,30 +230,6 @@ function Home() {
     return disarm;
   }, []);
 
-  // Dabdoob introduces himself when the visitor enters his chat later in the session
-  const talkPrevRef = useRef(talkOpen);
-  useEffect(() => {
-    const was = talkPrevRef.current;
-    talkPrevRef.current = talkOpen;
-    if (!talkOpen || was) return;
-    let g = false;
-    let enabled = true;
-    try {
-      g = window.sessionStorage.getItem('lumenx_greeting_played') === '1';
-      enabled = window.localStorage.getItem('lumenx_signature') !== 'off';
-    } catch { /* ignore */ }
-    if (g || !enabled) return;
-    try {
-      const audio = new Audio('/dabdoob-greeting.mp3');
-      void audio.play().then(() => {
-        try {
-          window.sessionStorage.setItem('lumenx_greeting_played', '1');
-          window.sessionStorage.setItem('lumenx_signature_played', '1');
-        } catch { /* ignore */ }
-      }).catch(() => { /* the next touch will offer it */ });
-    } catch { /* ignore */ }
-  }, [talkOpen]);
-
   useEffect(() => {
     const trimmed = talkMessages.slice(-60).map((m) => ({ ...m, audioUrl: undefined, imageData: undefined, videoData: undefined, artUrl: undefined, artPrompt: undefined }));
     setConversations((prev) => {
@@ -1456,12 +1432,27 @@ function Home() {
   const clearAllData = () => {
     setHistory([]);
     saveProjects([]);
+    setConversations([]);
+    setTalkMessages([]);
     try {
       window.localStorage.removeItem('lumen-x-history');
       window.localStorage.removeItem('lumen-x-projects');
+      window.localStorage.removeItem('lumenx_conversations_v1');
     } catch {
       // Nothing else to do; in-memory state is already cleared.
     }
+  };
+
+  // Dabdoob greets only when the visitor deliberately opens his chat (panel or New chat) — never on a mere return from another door
+  const greetOnChatEntry = () => {
+    try {
+      if (window.sessionStorage.getItem('lumenx_greeting_played') === '1') return;
+      if (window.localStorage.getItem('lumenx_signature') === 'off') return;
+      const audio = new Audio('/dabdoob-greeting.mp3');
+      void audio.play().then(() => {
+        try { window.sessionStorage.setItem('lumenx_greeting_played', '1'); } catch { /* ignore */ }
+      }).catch(() => { /* ignore */ });
+    } catch { /* ignore */ }
   };
 
   const openDoorFromPanel = (door: 'chat' | 'study') => {
@@ -1475,6 +1466,7 @@ function Home() {
     setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false); setTranslatorOpen(false);
     setTalkOpen(door === 'chat');
     setStudyOpen(door === 'study');
+    if (door === 'chat') greetOnChatEntry();
   };
   
   
