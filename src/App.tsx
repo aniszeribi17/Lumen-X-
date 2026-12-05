@@ -1559,13 +1559,10 @@ function Home() {
 
                 {panelView === 'menu' && (
                   <>
+                    <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
                     <button type="button" onClick={startNewChat} data-testid="button-panel-new-chat" className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground transition-all duration-200 hover:bg-primary/90 active:scale-[.98]">
                       <Plus className="h-4 w-4" strokeWidth={1.9} />
                       {T.nav_new_chat}
-                    </button>
-                    <button type="button" onClick={() => { resetWorkspace(); setPanelOpen(false); }} data-testid="button-panel-new-read" className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-border/90 px-4 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
-                      <ScanSearch className="h-3.5 w-3.5" strokeWidth={1.8} />
-                      {T.nav_read}
                     </button>
                     <div className="mt-5 space-y-1.5">
                       <button type="button" onClick={() => openDoorFromPanel('chat')} data-testid="button-panel-chat" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
@@ -1670,6 +1667,7 @@ function Home() {
                       <button type="button" onClick={() => setPanelView('settings')} data-testid="button-panel-settings" aria-label="Settings" className="grid h-10 w-11 place-items-center rounded-lg border border-border/90 text-muted-foreground transition-colors hover:text-foreground">
                         <Settings className="h-4 w-4" strokeWidth={1.7} />
                       </button>
+                    </div>
                     </div>
                   </>
                 )}
@@ -2011,6 +2009,10 @@ function Home() {
                   )}
                   {readOpen && (
               <form onSubmit={handleSubmit} className="luminous-panel rounded-[22px] p-2 sm:p-3">
+                <div className="flex items-center gap-2 px-1.5 pb-1 pt-1.5">
+                  <img src="/dabdoob-face.png" alt="Dabdoob" className="h-8 w-8 rounded-full border border-primary/50 object-cover" />
+                  <span className="font-bubble text-sm font-bold text-foreground">Dabdoob</span>
+                </div>
                 <div className="input-frame rounded-[16px] p-4 sm:p-5">
                   <div className="flex items-center justify-between">
                     <label htmlFor="lumen-prompt" className="font-mono-label text-[9px] uppercase tracking-[.2em] text-muted-foreground">Input / raw context</label>
@@ -2971,6 +2973,11 @@ function StudyDoor({
 
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-study-door">
+
+      <div className="mb-4 flex items-center gap-2.5">
+        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
+      </div>
       <div className="flex items-center gap-2 text-accent">
         <GraduationCap className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your study</h2>
@@ -3336,6 +3343,11 @@ function TranslatorDoor({ language }: { language: LumenLanguage }) {
 
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-translator-door">
+
+      <div className="mb-4 flex items-center gap-2.5">
+        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
+      </div>
       <div className="flex items-center gap-2 text-accent">
         <Languages className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">{T.nav_translator}</h2>
@@ -3492,6 +3504,11 @@ function LabDoor({ language }: { language: LumenLanguage }) {
 
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-lab-door">
+
+      <div className="mb-4 flex items-center gap-2.5">
+        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
+      </div>
       <div className="flex items-center gap-2 text-accent">
         <FlaskConical className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">{T.nav_lab}</h2>
@@ -3556,6 +3573,11 @@ function WeatherDoor({ language }: { language: LumenLanguage }) {
 
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-weather-door">
+
+      <div className="mb-4 flex items-center gap-2.5">
+        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
+      </div>
       <div className="flex items-center gap-2 text-accent">
         <CloudSun className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">{T.nav_weather}</h2>
@@ -3641,6 +3663,11 @@ function NewsDoor({ language }: { language: LumenLanguage }) {
 
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-news-door">
+
+      <div className="mb-4 flex items-center gap-2.5">
+        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
+      </div>
       <div className="flex items-center gap-2 text-accent">
         <Newspaper className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">{T.nav_news}</h2>
@@ -3709,6 +3736,11 @@ function ResearchDoor({
   const T = uiText(language);
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-research-door">
+
+      <div className="mb-4 flex items-center gap-2.5">
+        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
+      </div>
       <div className="flex items-center gap-2 text-accent">
         <Search className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your research</h2>
@@ -3915,6 +3947,11 @@ function EarDoor({
 
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-ear-door">
+
+      <div className="mb-4 flex items-center gap-2.5">
+        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
+      </div>
       <div className="flex items-center gap-2 text-accent">
         <Ear className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your ear</h2>
@@ -4030,6 +4067,11 @@ function AdvisorDoor({
   const T = uiText(language);
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-advisor-door">
+
+      <div className="mb-4 flex items-center gap-2.5">
+        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
+      </div>
       <div className="flex items-center gap-2 text-accent">
         <Compass className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your genius advisor</h2>
@@ -4137,6 +4179,11 @@ function ShieldDoor({
 
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-shield-door">
+
+      <div className="mb-4 flex items-center gap-2.5">
+        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
+      </div>
       <div className="flex items-center gap-2 text-accent">
         <ShieldAlert className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your shield</h2>
@@ -4267,6 +4314,11 @@ function ShieldDoor({
 
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-image-door">
+
+      <div className="mb-4 flex items-center gap-2.5">
+        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
+      </div>
       <div className="flex items-center gap-2 text-accent">
         <ScanEye className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your image</h2>
@@ -5152,7 +5204,7 @@ function GeneralChat({
       <div className="relative flex flex-col items-center pt-2 text-center">
         <img src="/dabdoob-face.png" alt="Lumen X" className="h-24 w-24 rounded-full border-2 border-primary object-cover shadow-[0_0_50px_rgba(163,230,53,0.25)]" />
         <div className="mt-4 rounded-2xl border border-white/10 bg-black/40 px-6 py-3">
-          <h2 className="font-bubble text-xl font-bold leading-tight text-white">LUMEN X</h2>
+          <h2 className="font-bubble text-xl font-bold leading-tight text-white">Dabdoob</h2>
           <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-white/60">
             {isSending ? (<>{workingDots}<span>{T.is_working}</span></>) : (<span>{T.tagline}</span>)}
           </p>
@@ -5369,7 +5421,7 @@ function GeneralChat({
             <img src="/dabdoob-face.png" alt="Lumen X" className="relative h-40 w-40 rounded-full border-2 border-primary object-cover shadow-[0_0_60px_rgba(163,230,53,0.3)]" />
           </div>
           <div className="mt-6 rounded-2xl border border-white/10 bg-white/[.05] px-6 py-3 text-center">
-            <h3 className="font-bubble text-2xl font-bold leading-tight text-white">LUMEN X</h3>
+            <h3 className="font-bubble text-2xl font-bold leading-tight text-white">Dabdoob</h3>
             <p className="mt-1 flex items-center justify-center gap-1.5 text-sm text-white/60">
               {isRecording ? (<span>{T.ear_listening}</span>) : isTranscribing ? (<span>{T.transcribing}</span>) : isSending ? (<>{workingDots}<span>{T.is_working}</span></>) : callSpeaking ? (<span>{T.call_speaking}</span>) : callMuted ? (<span>{T.call_muted}</span>) : (<span>{T.call_ready}</span>)}
             </p>
@@ -5430,6 +5482,11 @@ function GeneralChat({
 
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-support-chat">
+
+      <div className="mb-4 flex items-center gap-2.5">
+        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
+      </div>
       <div className="flex items-center gap-2 text-accent">
         <Heart className="h-4 w-4" strokeWidth={1.7} />
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">A calmer space</h2>
