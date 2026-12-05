@@ -178,6 +178,7 @@ export interface LumenChatMessage {
   artUrl?: string;
   artPrompt?: string;
   voiceLang?: string;
+  at?: number;
 }
 
 export interface LumenChatInput {

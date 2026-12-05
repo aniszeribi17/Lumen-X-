@@ -183,6 +183,7 @@ function Home() {
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [conversations, setConversations] = useState<StoredConversation[]>(() => loadTalkStore().list);
   const [currentConvoId, setCurrentConvoId] = useState<string>(() => loadTalkStore().currentId);
+  const [convoQuery, setConvoQuery] = useState('');
   const [talkMessages, setTalkMessages] = useState<LumenChatMessage[]>(() => loadTalkStore().messages);
   const [talkInput, setTalkInput] = useState('');
   const [talkError, setTalkError] = useState('');
@@ -415,6 +416,12 @@ function Home() {
       else window.localStorage.removeItem('lumenx_active_project');
     } catch { /* ignore */ }
   }, [activeProject]);
+
+  const visibleConversations = (() => {
+    const q = convoQuery.trim().toLowerCase();
+    if (!q) return conversations;
+    return conversations.filter((c) => c.title.toLowerCase().includes(q) || c.messages.some((m) => (m.displayText ?? m.text).toLowerCase().includes(q)));
+  })();
 
   const fmtDate = (at: number | string): string => {
     try {
@@ -792,7 +799,7 @@ function Home() {
   const sendChat = async () => {
     const text = chatInput.trim();
     if (!text || !analysis || isChatting) return;
-    const nextMessages: LumenChatMessage[] = [...chatMessages, { role: 'user', text }];
+    const nextMessages: LumenChatMessage[] = [...chatMessages, { role: 'user', text, at: Date.now() }];
     setChatMessages(nextMessages);
     setChatInput('');
     setChatError('');
@@ -808,10 +815,10 @@ function Home() {
       }, (chunk) => {
         if (chatRequestId !== chatRequestIdRef.current) return;
         streamed += chunk;
-        setChatMessages([...nextMessages, { role: 'assistant', text: streamed }]);
+        setChatMessages([...nextMessages, { role: 'assistant', text: streamed, at: Date.now() }]);
       });
       if (chatRequestId !== chatRequestIdRef.current) return;
-      setChatMessages([...nextMessages, { role: 'assistant', text: reply }]);
+      setChatMessages([...nextMessages, { role: 'assistant', text: reply, at: Date.now() }]);
     } catch (error) {
       if (chatRequestId !== chatRequestIdRef.current) return;
       if (!streamed) {
@@ -823,7 +830,7 @@ function Home() {
             language: analysisLanguage,
           });
           if (chatRequestId !== chatRequestIdRef.current) return;
-          setChatMessages([...nextMessages, { role: 'assistant', text: reply }]);
+          setChatMessages([...nextMessages, { role: 'assistant', text: reply, at: Date.now() }]);
         } catch (fallbackError) {
           if (chatRequestId !== chatRequestIdRef.current) return;
           setChatError(fallbackError instanceof Error && fallbackError.message ? fallbackError.message : 'Lumen could not answer that. Check your connection and try again.');
@@ -839,7 +846,7 @@ function Home() {
   const sendSupport = async () => {
     const text = supportInput.trim();
     if (!text || isSupporting) return;
-    const nextMessages: LumenChatMessage[] = [...supportMessages, { role: 'user', text }];
+    const nextMessages: LumenChatMessage[] = [...supportMessages, { role: 'user', text, at: Date.now() }];
     setSupportMessages(nextMessages);
     setSupportInput('');
     setSupportError('');
@@ -850,17 +857,17 @@ function Home() {
       const reply = await supportChatStream({ messages: nextMessages, language }, (chunk) => {
         if (supportRequestId !== supportRequestIdRef.current) return;
         streamed += chunk;
-        setSupportMessages([...nextMessages, { role: 'assistant', text: streamed }]);
+        setSupportMessages([...nextMessages, { role: 'assistant', text: streamed, at: Date.now() }]);
       });
       if (supportRequestId !== supportRequestIdRef.current) return;
-      setSupportMessages([...nextMessages, { role: 'assistant', text: reply }]);
+      setSupportMessages([...nextMessages, { role: 'assistant', text: reply, at: Date.now() }]);
     } catch (error) {
       if (supportRequestId !== supportRequestIdRef.current) return;
       if (!streamed) {
         try {
           const reply = await supportChat({ messages: nextMessages, language });
           if (supportRequestId !== supportRequestIdRef.current) return;
-          setSupportMessages([...nextMessages, { role: 'assistant', text: reply }]);
+          setSupportMessages([...nextMessages, { role: 'assistant', text: reply, at: Date.now() }]);
         } catch (fallbackError) {
           if (supportRequestId !== supportRequestIdRef.current) return;
           setSupportError(fallbackError instanceof Error && fallbackError.message ? fallbackError.message : 'Lumen could not answer that. Check your connection and try again.');
@@ -913,7 +920,7 @@ function Home() {
     if (drawPrompt) {
       const seed = Math.floor(Math.random() * 1000000);
       const artUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(drawPrompt)}?width=1024&height=1024&seed=${seed}&nologo=true`;
-      setTalkMessages([...talkMessages, { role: 'user', text }, { role: 'assistant', text: drawPrompt, artUrl, artPrompt: drawPrompt }]);
+      setTalkMessages([...talkMessages, { role: 'user', text, at: Date.now() }, { role: 'assistant', text: drawPrompt, artUrl, artPrompt: drawPrompt, at: Date.now() }]);
       setTalkInput('');
       setTalkError('');
       return;
@@ -923,7 +930,7 @@ function Home() {
       const linkUrl = linkMatch[0];
       const focus = text.replace(linkUrl, '').trim();
       if (focus.length <= 140) {
-        const linkMessages: LumenChatMessage[] = [...talkMessages, { role: 'user', text }];
+        const linkMessages: LumenChatMessage[] = [...talkMessages, { role: 'user', text, at: Date.now() }];
         setTalkMessages(linkMessages);
         setTalkInput('');
         setTalkError('');
@@ -933,7 +940,7 @@ function Home() {
           const result = await readLink(linkUrl, focus, language);
           if (linkRequestId !== talkRequestIdRef.current) return;
           const replyText = result.title ? `${result.title}\n\n${result.summary}` : result.summary;
-          setTalkMessages([...linkMessages, { role: 'assistant', text: replyText }]);
+          setTalkMessages([...linkMessages, { role: 'assistant', text: replyText, at: Date.now() }]);
         } catch (linkError) {
           if (linkRequestId !== talkRequestIdRef.current) return;
           setTalkError(linkError instanceof Error && linkError.message ? linkError.message : 'Lumen could not read that link. Check your connection and try again.');
@@ -943,7 +950,7 @@ function Home() {
         return;
       }
     }
-    const nextMessages: LumenChatMessage[] = [...talkMessages, { role: 'user', text }];
+    const nextMessages: LumenChatMessage[] = [...talkMessages, { role: 'user', text, at: Date.now() }];
     setTalkMessages(nextMessages);
     setTalkInput('');
     setTalkError('');
@@ -954,17 +961,17 @@ function Home() {
       const reply = await generalChatStream({ messages: nextMessages, language }, (chunk) => {
         if (talkRequestId !== talkRequestIdRef.current) return;
         streamed += chunk;
-        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed }]);
+        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed, at: Date.now() }]);
       });
       if (talkRequestId !== talkRequestIdRef.current) return;
-      setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+      setTalkMessages([...nextMessages, { role: 'assistant', text: reply, at: Date.now() }]);
     } catch (error) {
       if (talkRequestId !== talkRequestIdRef.current) return;
       if (!streamed) {
         try {
           const reply = await generalChat({ messages: nextMessages, language });
           if (talkRequestId !== talkRequestIdRef.current) return;
-          setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+          setTalkMessages([...nextMessages, { role: 'assistant', text: reply, at: Date.now() }]);
         } catch (fallbackError) {
           if (talkRequestId !== talkRequestIdRef.current) return;
           setTalkError(fallbackError instanceof Error && fallbackError.message ? fallbackError.message : 'Lumen could not answer that. Check your connection and try again.');
@@ -994,17 +1001,17 @@ function Home() {
       const reply = await generalChatStream({ messages: baseMessages, language }, (chunk) => {
         if (talkRequestId !== talkRequestIdRef.current) return;
         streamed += chunk;
-        setTalkMessages([...baseMessages, { role: 'assistant', text: streamed }]);
+        setTalkMessages([...baseMessages, { role: 'assistant', text: streamed, at: Date.now() }]);
       });
       if (talkRequestId !== talkRequestIdRef.current) return;
-      setTalkMessages([...baseMessages, { role: 'assistant', text: reply }]);
+      setTalkMessages([...baseMessages, { role: 'assistant', text: reply, at: Date.now() }]);
     } catch (error) {
       if (talkRequestId !== talkRequestIdRef.current) return;
       if (!streamed) {
         try {
           const reply = await generalChat({ messages: baseMessages, language });
           if (talkRequestId !== talkRequestIdRef.current) return;
-          setTalkMessages([...baseMessages, { role: 'assistant', text: reply }]);
+          setTalkMessages([...baseMessages, { role: 'assistant', text: reply, at: Date.now() }]);
         } catch (fallbackError) {
           if (talkRequestId !== talkRequestIdRef.current) return;
           setTalkError(fallbackError instanceof Error && fallbackError.message ? fallbackError.message : 'Lumen could not answer that. Check your connection and try again.');
@@ -1028,7 +1035,7 @@ function Home() {
   const sendTalkVoice = async (voiceText: string, audioUrl: string, heardLang?: LumenLanguage) => {
     const text = voiceText.trim();
     if (!text || isTalking) return;
-    const nextMessages: LumenChatMessage[] = [...talkMessages, { role: 'user', text, ...(audioUrl ? { audioUrl } : {}) }];
+    const nextMessages: LumenChatMessage[] = [...talkMessages, { role: 'user', text, at: Date.now(), ...(audioUrl ? { audioUrl } : {}) }];
     setTalkMessages(nextMessages);
     setTalkError('');
     setIsTalking(true);
@@ -1038,17 +1045,17 @@ function Home() {
       const reply = await generalChatStream({ messages: nextMessages, language: heardLang ?? language }, (chunk) => {
         if (talkRequestId !== talkRequestIdRef.current) return;
         streamed += chunk;
-        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed, ...(heardLang ? { voiceLang: heardLang } : {}) }]);
+        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed, at: Date.now(), ...(heardLang ? { voiceLang: heardLang } : {}) }]);
       });
       if (talkRequestId !== talkRequestIdRef.current) return;
-      setTalkMessages([...nextMessages, { role: 'assistant', text: reply, ...(heardLang ? { voiceLang: heardLang } : {}) }]);
+      setTalkMessages([...nextMessages, { role: 'assistant', text: reply, at: Date.now(), ...(heardLang ? { voiceLang: heardLang } : {}) }]);
     } catch (error) {
       if (talkRequestId !== talkRequestIdRef.current) return;
       if (!streamed) {
         try {
           const reply = await generalChat({ messages: nextMessages, language: heardLang ?? language });
           if (talkRequestId !== talkRequestIdRef.current) return;
-          setTalkMessages([...nextMessages, { role: 'assistant', text: reply, ...(heardLang ? { voiceLang: heardLang } : {}) }]);
+          setTalkMessages([...nextMessages, { role: 'assistant', text: reply, at: Date.now(), ...(heardLang ? { voiceLang: heardLang } : {}) }]);
         } catch (fallbackError) {
           if (talkRequestId !== talkRequestIdRef.current) return;
           setTalkError(fallbackError instanceof Error && fallbackError.message ? fallbackError.message : 'Lumen could not answer that. Check your connection and try again.');
@@ -1064,7 +1071,7 @@ function Home() {
   const sendTalkFile = async (typedText: string, fileName: string, fileText: string) => {
     if (isTalking) return;
     const composed = '[Attached file: ' + fileName + ']\n' + fileText + '\n\n' + (typedText || 'Please read this file and tell me what matters in it.');
-    const nextMessages: LumenChatMessage[] = [...talkMessages, { role: 'user', text: composed, fileName, displayText: typedText }];
+    const nextMessages: LumenChatMessage[] = [...talkMessages, { role: 'user', text: composed, fileName, displayText: typedText, at: Date.now() }];
     setTalkMessages(nextMessages);
     setTalkInput('');
     setTalkError('');
@@ -1075,17 +1082,17 @@ function Home() {
       const reply = await generalChatStream({ messages: nextMessages, language }, (chunk) => {
         if (talkRequestId !== talkRequestIdRef.current) return;
         streamed += chunk;
-        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed }]);
+        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed, at: Date.now() }]);
       });
       if (talkRequestId !== talkRequestIdRef.current) return;
-      setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+      setTalkMessages([...nextMessages, { role: 'assistant', text: reply, at: Date.now() }]);
     } catch (error) {
       if (talkRequestId !== talkRequestIdRef.current) return;
       if (!streamed) {
         try {
           const reply = await generalChat({ messages: nextMessages, language });
           if (talkRequestId !== talkRequestIdRef.current) return;
-          setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+          setTalkMessages([...nextMessages, { role: 'assistant', text: reply, at: Date.now() }]);
         } catch (fallbackError) {
           if (talkRequestId !== talkRequestIdRef.current) return;
           setTalkError(fallbackError instanceof Error && fallbackError.message ? fallbackError.message : 'Lumen could not answer that. Check your connection and try again.');
@@ -1102,7 +1109,7 @@ function Home() {
     if (isTalking) return;
     const nextMessages: LumenChatMessage[] = [
       ...talkMessages,
-      { role: 'user', text: typedText || 'What is in this photo? Read it and tell me what matters.', imageData },
+      { role: 'user', text: typedText || 'What is in this photo? Read it and tell me what matters.', imageData, at: Date.now() },
     ];
     setTalkMessages(nextMessages);
     setTalkInput('');
@@ -1114,17 +1121,17 @@ function Home() {
       const reply = await generalChatStream({ messages: nextMessages, language }, (chunk) => {
         if (talkRequestId !== talkRequestIdRef.current) return;
         streamed += chunk;
-        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed }]);
+        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed, at: Date.now() }]);
       });
       if (talkRequestId !== talkRequestIdRef.current) return;
-      setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+      setTalkMessages([...nextMessages, { role: 'assistant', text: reply, at: Date.now() }]);
     } catch (error) {
       if (talkRequestId !== talkRequestIdRef.current) return;
       if (!streamed) {
         try {
           const reply = await generalChat({ messages: nextMessages, language });
           if (talkRequestId !== talkRequestIdRef.current) return;
-          setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+          setTalkMessages([...nextMessages, { role: 'assistant', text: reply, at: Date.now() }]);
         } catch (fallbackError) {
           if (talkRequestId !== talkRequestIdRef.current) return;
           setTalkError(fallbackError instanceof Error && fallbackError.message ? fallbackError.message : 'Lumen could not answer that. Check your connection and try again.');
@@ -1141,7 +1148,7 @@ function Home() {
     if (isTalking) return;
     const nextMessages: LumenChatMessage[] = [
       ...talkMessages,
-      { role: 'user', text: typedText || 'Watch this video and tell me what matters in it.', videoData },
+      { role: 'user', text: typedText || 'Watch this video and tell me what matters in it.', videoData, at: Date.now() },
     ];
     setTalkMessages(nextMessages);
     setTalkInput('');
@@ -1153,17 +1160,17 @@ function Home() {
       const reply = await generalChatStream({ messages: nextMessages, language }, (chunk) => {
         if (talkRequestId !== talkRequestIdRef.current) return;
         streamed += chunk;
-        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed }]);
+        setTalkMessages([...nextMessages, { role: 'assistant', text: streamed, at: Date.now() }]);
       });
       if (talkRequestId !== talkRequestIdRef.current) return;
-      setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+      setTalkMessages([...nextMessages, { role: 'assistant', text: reply, at: Date.now() }]);
     } catch (error) {
       if (talkRequestId !== talkRequestIdRef.current) return;
       if (!streamed) {
         try {
           const reply = await generalChat({ messages: nextMessages, language });
           if (talkRequestId !== talkRequestIdRef.current) return;
-          setTalkMessages([...nextMessages, { role: 'assistant', text: reply }]);
+          setTalkMessages([...nextMessages, { role: 'assistant', text: reply, at: Date.now() }]);
         } catch (fallbackError) {
           if (talkRequestId !== talkRequestIdRef.current) return;
           setTalkError(fallbackError instanceof Error && fallbackError.message ? fallbackError.message : 'Lumen could not answer that. Check your connection and try again.');
@@ -1578,15 +1585,19 @@ function Home() {
                       <button type="button" onClick={() => openAnyDoor('lab')} data-testid="button-panel-door-lab" className="flex items-center gap-2 rounded-lg border border-border/60 px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"><FlaskConical className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} /><span className="truncate">{T.nav_lab}</span></button>
                       <button type="button" onClick={() => openAnyDoor('translator')} data-testid="button-panel-door-translator" className="flex items-center gap-2 rounded-lg border border-border/60 px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"><Languages className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.8} /><span className="truncate">{T.nav_translator}</span></button>
                     </div>
+                    <div className="relative mt-4">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.8} />
+                      <input value={convoQuery} onChange={(event) => setConvoQuery(event.target.value)} data-testid="input-conversation-search" dir="auto" placeholder={T.search_conversations} className="h-10 w-full rounded-lg border border-border/90 bg-background/40 pl-9 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50" />
+                    </div>
                     <div className="mt-6 flex items-center gap-2 text-accent">
                       <MessageSquareText className="h-4 w-4" strokeWidth={1.7} />
                       <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em]">{T.conversations}</h3>
                     </div>
                     <div className="mt-2 max-h-[30vh] space-y-1 overflow-y-auto">
-                      {conversations.length === 0 && (
-                        <p className="px-1 py-2 text-sm leading-6 text-muted-foreground">Nothing saved yet. Your conversations will appear here.</p>
+                      {visibleConversations.length === 0 && (
+                        <p className="px-1 py-2 text-sm leading-6 text-muted-foreground">{convoQuery.trim() ? T.no_results : 'Nothing saved yet. Your conversations will appear here.'}</p>
                       )}
-                      {conversations.map((entry) => (
+                      {visibleConversations.map((entry) => (
                         <div key={entry.id} className="flex items-center gap-1">
                           <button type="button" onClick={() => openConversation(entry.id)} className="block min-w-0 flex-1 rounded-lg px-3 py-2 text-left transition-colors hover:bg-secondary">
                             <span className={`block truncate text-sm font-medium ${entry.id === currentConvoId ? 'text-primary' : 'text-foreground'}`} dir="auto">{entry.title}</span>
@@ -1746,6 +1757,7 @@ function Home() {
                               <button type="button" onClick={() => { void authSignOut(); }} className="flex h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-border/90 px-3 text-sm text-foreground"><LogOut className="h-4 w-4" strokeWidth={1.7} />{T.sign_out}</button>
                               <button type="button" onClick={() => { void deleteAccount(); }} className="flex h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-red-500/40 px-3 text-sm text-red-400"><Trash2 className="h-4 w-4" strokeWidth={1.7} />{T.delete_account}{deleteArm ? ' ?' : ''}</button>
                             </div>
+                            <button type="button" onClick={() => { void (async () => { await authSignOut(); openAuth('in'); })(); }} className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-border/90 px-3 text-sm text-foreground"><ArrowLeftRight className="h-4 w-4" strokeWidth={1.7} />{T.switch_account}</button>
                           </div>
                         ) : (
                           <div className="mt-2 rounded-xl border border-border/90 bg-background/40 p-3">
@@ -4696,6 +4708,17 @@ async function extractFileText(file: File): Promise<string> {
   return clean.length > FILE_TEXT_LIMIT ? clean.slice(0, FILE_TEXT_LIMIT) + '\n[... the rest of the file was cut off ...]' : clean;
 }
 
+function fmtMsgTime(at: number, language: LumenLanguage): string {
+  try {
+    const tag = language === 'dz' ? 'ar-DZ' : language;
+    const d = new Date(at);
+    const now = new Date();
+    const time = new Intl.DateTimeFormat(tag, { hour: '2-digit', minute: '2-digit' }).format(d);
+    if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) return time;
+    return `${new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short' }).format(d)} · ${time}`;
+  } catch { return ''; }
+}
+
 function GeneralChat({
   messages,
   input,
@@ -5163,8 +5186,9 @@ function GeneralChat({
                   : 'rounded-[22px] bg-[#17191c] px-4 py-3 text-sm leading-6 text-white/90'
               }
             >
-              <span className={message.role === 'user' ? 'mb-1.5 block font-mono-label text-[8px] uppercase tracking-[.16em] text-black/50' : 'mb-1.5 block font-mono-label text-[8px] uppercase tracking-[.16em] text-white/40'}>
-                {message.role === 'user' ? T.you : T.lumen}
+              <span className={message.role === 'user' ? 'mb-1.5 flex items-center justify-between gap-2 font-mono-label text-[8px] uppercase tracking-[.16em] text-black/50' : 'mb-1.5 flex items-center justify-between gap-2 font-mono-label text-[8px] uppercase tracking-[.16em] text-white/40'}>
+                <span>{message.role === 'user' ? T.you : T.lumen}</span>
+                {typeof message.at === 'number' && (<span className="text-[9px] normal-case tracking-normal opacity-80">{fmtMsgTime(message.at, language)}</span>)}
               </span>
               {message.audioUrl && (
                 <audio controls src={message.audioUrl} className="mb-2 w-full" data-testid={`audio-talk-message-${index}`} />
