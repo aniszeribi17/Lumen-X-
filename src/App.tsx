@@ -4986,6 +4986,7 @@ function GeneralChat({
   };
 
   const startRecording = async () => {
+    setCallNotice('');
     transcriptRef.current = '';
     chunksRef.current = [];
     let recorder: MediaRecorder | null = null;
@@ -5131,6 +5132,7 @@ function GeneralChat({
   const [callMuted, setCallMuted] = useState(false);
   const callMutedRef = useRef(false);
   const [callSpeaking, setCallSpeaking] = useState(false);
+  const [callNotice, setCallNotice] = useState('');
   const vadRef = useRef<{ ctx: AudioContext; timer: number } | null>(null);
   const emptyRelistenRef = useRef(0);
   const clearVad = () => {
@@ -5165,12 +5167,24 @@ function GeneralChat({
           : detected === 'ru' && (language === 'ru' || language === 'uk')
             ? language
             : (detected ?? language);
-    const utterance = new SpeechSynthesisUtterance(capSpoken(text));
+    const spoken = capSpoken(text);
+    const utterance = new SpeechSynthesisUtterance(spoken);
     const voice = resolveSpeakVoice(spokenLang);
     if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
     else utterance.lang = VOICE_LOCALE[spokenLang];
-    utterance.onend = onEnd;
-    utterance.onerror = onEnd;
+    let ended = false;
+    const finish = (event?: { error?: string }) => {
+      if (ended) return;
+      ended = true;
+      window.clearTimeout(watchdog);
+      if (event?.error && ['synthesis-failed', 'not-allowed', 'language-unavailable', 'voice-unavailable', 'audio-busy'].includes(event.error)) {
+        setCallNotice(uiText(language).voice_fail);
+      }
+      onEnd();
+    };
+    const watchdog = window.setTimeout(() => finish(), Math.min(20000, 3000 + spoken.length * 90));
+    utterance.onend = () => finish();
+    utterance.onerror = (event) => finish(event as { error?: string });
     speakNow(utterance);
   };
 
@@ -5195,6 +5209,14 @@ function GeneralChat({
 
   const openCall = () => {
     emptyRelistenRef.current = 0;
+    setCallNotice('');
+    if ('speechSynthesis' in window) {
+      try {
+        const unlock = new SpeechSynthesisUtterance(' ');
+        unlock.volume = 0;
+        window.speechSynthesis.speak(unlock);
+      } catch { /* synthesis unlock is best-effort */ }
+    }
     setCallOpen(true);
     setCallMuted(false);
     callMutedRef.current = false;
@@ -5491,7 +5513,7 @@ function GeneralChat({
           <div className="mt-6 rounded-2xl border border-white/10 bg-white/[.05] px-6 py-3 text-center">
             <h3 className="font-bubble text-2xl font-bold leading-tight text-white">Dabdoob</h3>
             <p className="mt-1 flex items-center justify-center gap-1.5 text-sm text-white/60">
-              {isRecording ? (<span>{T.ear_listening}</span>) : isTranscribing ? (<span>{T.transcribing}</span>) : isSending ? (<>{workingDots}<span>{T.is_working}</span></>) : callSpeaking ? (<span>{T.call_speaking}</span>) : callMuted ? (<span>{T.call_muted}</span>) : (<span>{T.call_ready}</span>)}
+              {callNotice ? (<span>{callNotice}</span>) : isRecording ? (<span>{T.ear_listening}</span>) : isTranscribing ? (<span>{T.transcribing}</span>) : isSending ? (<>{workingDots}<span>{T.is_working}</span></>) : callSpeaking ? (<span>{T.call_speaking}</span>) : callMuted ? (<span>{T.call_muted}</span>) : (<span>{T.call_ready}</span>)}
             </p>
           </div>
           <div className="mt-8 w-full max-w-md flex-1 space-y-3 overflow-y-auto">
