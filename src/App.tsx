@@ -3924,7 +3924,7 @@ async function shareEarCard(result: LumenEarResult, language: LumenLanguage): Pr
       const img = new Image();
       img.onload = () => resolve(img);
       img.onerror = () => reject(new Error('logo failed'));
-      img.src = '/lumen-logo.png';
+      img.src = '/lumen-logo-clear.png';
     });
   } catch {
     logo = null;
@@ -4766,40 +4766,55 @@ async function shareAnswerAsImage(text: string, language: LumenLanguage): Promis
   if (!ctx) return;
   ctx.fillStyle = '#070907';
   ctx.fillRect(0, 0, W, H);
-  const glow = ctx.createRadialGradient(W / 2, 250, 40, W / 2, 250, 640);
+  const glow = ctx.createRadialGradient(W / 2, 300, 40, W / 2, 300, 680);
   glow.addColorStop(0, 'rgba(52,211,153,0.20)');
   glow.addColorStop(1, 'rgba(52,211,153,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
   const cx = W / 2;
-  const cy = 208;
-  const s = 72;
-  const grad = ctx.createLinearGradient(cx - s, cy - s, cx + s, cy + s);
-  grad.addColorStop(0, '#6ee7b7');
-  grad.addColorStop(1, '#2eb27e');
-  ctx.strokeStyle = grad;
-  ctx.lineWidth = 38;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(cx - s, cy - s);
-  ctx.lineTo(cx + s, cy + s);
-  ctx.moveTo(cx + s, cy - s);
-  ctx.lineTo(cx - s, cy + s);
-  ctx.stroke();
+  let logo: HTMLImageElement | null = null;
+  try {
+    logo = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('logo failed'));
+      img.src = '/lumen-logo-clear.png';
+    });
+  } catch {
+    logo = null;
+  }
+  if (logo) {
+    ctx.drawImage(logo, cx - 150, 70, 300, 300);
+  } else {
+    const cy = 220;
+    const s = 72;
+    const grad = ctx.createLinearGradient(cx - s, cy - s, cx + s, cy + s);
+    grad.addColorStop(0, '#6ee7b7');
+    grad.addColorStop(1, '#2eb27e');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 38;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - s, cy - s);
+    ctx.lineTo(cx + s, cy + s);
+    ctx.moveTo(cx + s, cy - s);
+    ctx.lineTo(cx - s, cy + s);
+    ctx.stroke();
+  }
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f4f7f2';
   ctx.font = '700 62px system-ui, sans-serif';
-  ctx.fillText('L U M E N   X', cx, 382);
-  ctx.fillStyle = 'rgba(244,247,242,0.55)';
-  ctx.font = '400 30px system-ui, sans-serif';
-  ctx.fillText(uiText(language).tagline, cx, 432);
+  ctx.fillText('L U M E N   X', cx, 462);
+  ctx.fillStyle = '#6ee7b7';
+  ctx.font = '600 34px system-ui, sans-serif';
+  ctx.fillText(uiText(language).tagline, cx, 516);
   ctx.fillStyle = 'rgba(125,228,173,0.5)';
-  ctx.fillRect(cx - 60, 474, 120, 3);
+  ctx.fillRect(cx - 60, 552, 120, 3);
   const body = text.length > 640 ? text.slice(0, 640).trimEnd() + '…' : text;
   ctx.fillStyle = '#e8ede6';
   ctx.font = '400 41px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  wrapCardText(ctx, body, 84, 578, W - 168, 63, 10);
+  wrapCardText(ctx, body, 84, 668, W - 168, 63, 9);
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(244,247,242,0.62)';
   ctx.font = '500 29px system-ui, sans-serif';
