@@ -36,6 +36,7 @@ import {
   MessageSquareText,
   MoreHorizontal,
   Paperclip,
+  Pin,
   RefreshCw,
   ScanEye,
     Share2,
@@ -78,7 +79,7 @@ function BrandIcon({ d, className }: { d: string; className?: string }) {
 
 function AppTile({ href, label, testId, bg, ring, children }: { href: string; label: string; testId: string; bg: string; ring?: boolean; children: React.ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" aria-label={label} data-testid={testId} className={`flex h-11 w-11 items-center justify-center rounded-[0.8rem] text-white shadow-sm transition-transform hover:scale-105 ${ring ? 'ring-1 ring-border' : ''}`} style={{ background: bg }}>
+    <a href={href} target="_blank" rel="noreferrer" aria-label={label} data-testid={testId} className={`flex h-9 w-9 items-center justify-center rounded-full text-white shadow-sm transition-transform hover:scale-105 ${ring ? 'ring-1 ring-border' : ''}`} style={{ background: bg }}>
       {children}
     </a>
   );
@@ -227,7 +228,7 @@ function Home() {
         const firstUser = trimmed.find((m) => m.role === 'user');
         const title = (firstUser?.displayText ?? firstUser?.text ?? 'Conversation').slice(0, 60);
         const existing = prev.find((c) => c.id === currentConvoId);
-        next = [{ id: currentConvoId, title, at: Date.now(), messages: trimmed, projectId: existing?.projectId ?? (activeProjectId ?? undefined) }, ...next].slice(0, 30);
+        next = [{ id: currentConvoId, title, at: Date.now(), messages: trimmed, projectId: existing?.projectId ?? (activeProjectId ?? undefined), pinned: existing?.pinned }, ...next].slice(0, 30);
       }
       try {
         window.localStorage.setItem('lumenx_conversations_v1', JSON.stringify({ list: next, currentId: currentConvoId }));
@@ -896,6 +897,19 @@ function Home() {
     setTalkError('');
     openDoorFromPanel('chat');
   };
+
+  const togglePinConversation = (id: string) => {
+    setConversations((prev) => {
+      const next = prev.map((c) => (c.id === id ? { ...c, pinned: !c.pinned } : c));
+      try {
+        window.localStorage.setItem('lumenx_conversations_v1', JSON.stringify({ list: next, currentId: currentConvoId }));
+      } catch { /* ignore */ }
+      return next;
+    });
+  };
+
+  const sortPinnedFirst = (list: StoredConversation[]): StoredConversation[] =>
+    [...list].sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false) || b.at - a.at);
 
   const deleteConversation = (id: string) => {
     setConversations((prev) => {
@@ -1597,11 +1611,14 @@ function Home() {
                       {visibleConversations.length === 0 && (
                         <p className="px-1 py-2 text-sm leading-6 text-muted-foreground">{convoQuery.trim() ? T.no_results : 'Nothing saved yet. Your conversations will appear here.'}</p>
                       )}
-                      {visibleConversations.map((entry) => (
+                      {sortPinnedFirst(visibleConversations).map((entry) => (
                         <div key={entry.id} className="flex items-center gap-1">
                           <button type="button" onClick={() => openConversation(entry.id)} className="block min-w-0 flex-1 rounded-lg px-3 py-2 text-left transition-colors hover:bg-secondary">
                             <span className={`block truncate text-sm font-medium ${entry.id === currentConvoId ? 'text-primary' : 'text-foreground'}`} dir="auto">{entry.title}</span>
                             <span className="mt-0.5 block text-[11px] text-muted-foreground">{fmtDate(entry.at)} · {entry.messages.length}</span>
+                          </button>
+                          <button type="button" onClick={() => togglePinConversation(entry.id)} aria-label="Pin this conversation" className={`grid h-8 w-8 shrink-0 place-items-center rounded-md transition-colors ${entry.pinned ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}>
+                            <Pin className="h-3.5 w-3.5" strokeWidth={1.8} fill={entry.pinned ? 'currentColor' : 'none'} />
                           </button>
                           <button type="button" onClick={() => deleteConversation(entry.id)} aria-label="Delete this conversation" className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:text-destructive">
                             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
@@ -1707,11 +1724,14 @@ function Home() {
                       {conversations.filter((c) => c.projectId === activePanelProject.id).length === 0 && (
                         <p className="px-1 py-2 text-sm leading-6 text-muted-foreground">Nothing here yet. Start the first chat in this project above.</p>
                       )}
-                      {conversations.filter((c) => c.projectId === activePanelProject.id).map((entry) => (
+                      {sortPinnedFirst(conversations.filter((c) => c.projectId === activePanelProject.id)).map((entry) => (
                         <div key={entry.id} className="flex items-center gap-1">
                           <button type="button" onClick={() => openConversation(entry.id)} className="block min-w-0 flex-1 rounded-lg px-3 py-2 text-left transition-colors hover:bg-secondary">
                             <span className={`block truncate text-sm font-medium ${entry.id === currentConvoId ? 'text-primary' : 'text-foreground'}`} dir="auto">{entry.title}</span>
                             <span className="mt-0.5 block text-[11px] text-muted-foreground">{fmtDate(entry.at)} · {entry.messages.length}</span>
+                          </button>
+                          <button type="button" onClick={() => togglePinConversation(entry.id)} aria-label="Pin this conversation" className={`grid h-8 w-8 shrink-0 place-items-center rounded-md transition-colors ${entry.pinned ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}>
+                            <Pin className="h-3.5 w-3.5" strokeWidth={1.8} fill={entry.pinned ? 'currentColor' : 'none'} />
                           </button>
                           <button type="button" onClick={() => deleteConversation(entry.id)} aria-label="Delete this conversation" className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:text-destructive">
                             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />
@@ -1867,63 +1887,63 @@ function Home() {
                         )}
                       </div>
                       <div className="border-t border-border/70 pt-4">
-                        <p className="font-display text-[1.05rem] font-semibold leading-none tracking-[-0.045em] text-foreground">lumen <span className="text-primary">x</span></p>
+                        <p className="font-bubble text-[1.05rem] font-bold leading-none text-foreground">LUMEN <span className="text-primary">X</span></p>
                         <p className="mt-2 text-sm leading-6 text-muted-foreground">{T.tagline}</p>
                         <p className="mt-1 select-none text-sm leading-6 text-muted-foreground" style={{ WebkitTouchCallout: 'none', touchAction: 'manipulation' }} onClick={handleDesignerTap}>{T.designed_by}</p>
-                        <img src="/year-2027.png" alt="2027" draggable={false} data-testid="img-year-2027" className="mt-2 h-14 w-auto select-none" />
-                        <div className="mt-4 flex items-center gap-2.5">
+                        <img src="/year-2027.png" alt="2027" draggable={false} data-testid="img-year-2027" className="mt-2 h-7 w-auto select-none opacity-90" />
+                        <div className="mt-4 flex items-center gap-2">
                           <AppTile href="https://www.facebook.com/lumenxapp" label="Facebook" testId="link-facebook" bg="#1877F2">
-                            <BrandIcon d={BRAND_PATHS.facebook} className="h-5 w-5" />
+                            <BrandIcon d={BRAND_PATHS.facebook} className="h-4 w-4" />
                           </AppTile>
                           <AppTile href="https://www.instagram.com/lumenxapp" label="Instagram" testId="link-instagram" bg="linear-gradient(45deg, #FEDA75, #FA7E1E, #D62976, #962FBF, #4F5BD5)">
-                            <BrandIcon d={BRAND_PATHS.instagram} className="h-5 w-5" />
+                            <BrandIcon d={BRAND_PATHS.instagram} className="h-4 w-4" />
                           </AppTile>
                           <AppTile href="https://t.me/LumenX17Bot" label="Telegram" testId="link-telegram" bg="#229ED9">
-                            <BrandIcon d={BRAND_PATHS.telegram} className="h-5 w-5" />
+                            <BrandIcon d={BRAND_PATHS.telegram} className="h-4 w-4" />
                           </AppTile>
                           <AppTile href="https://lumen-x.onrender.com" label="Website" testId="link-website" bg="#1C211C" ring>
                             <Globe className="h-5 w-5 text-primary" strokeWidth={1.7} />
                           </AppTile>
                         </div>
                         <div className="mt-4 flex flex-wrap items-center gap-5">
-                          <span className="flex items-center gap-2.5">
-                            <span className="flex h-11 w-11 items-center justify-center rounded-[0.8rem] bg-white shadow-sm">
+                          <span className="flex items-center gap-2">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm">
                               <BrandIcon d={BRAND_PATHS.googleplay} className="h-5 w-5 text-[#00A0FF]" />
                             </span>
                             <span className="flex flex-col">
-                              <span className="text-sm font-medium text-foreground">Google Play</span>
+                              <span className="text-xs font-medium text-foreground">Google Play</span>
                               <span className="text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-primary">{T.soon}</span>
                             </span>
                           </span>
-                          <span className="flex items-center gap-2.5">
-                            <span className="flex h-11 w-11 items-center justify-center rounded-[0.8rem] text-white shadow-sm" style={{ background: 'linear-gradient(180deg, #19BFFF, #1D62F0)' }}>
-                              <BrandIcon d={BRAND_PATHS.appstore} className="h-5 w-5" />
+                          <span className="flex items-center gap-2">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-full text-white shadow-sm" style={{ background: 'linear-gradient(180deg, #19BFFF, #1D62F0)' }}>
+                              <BrandIcon d={BRAND_PATHS.appstore} className="h-4 w-4" />
                             </span>
                             <span className="flex flex-col">
-                              <span className="text-sm font-medium text-foreground">App Store</span>
+                              <span className="text-xs font-medium text-foreground">App Store</span>
                               <span className="text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-primary">{T.soon}</span>
                             </span>
                           </span>
                         </div>
                         <p className="mt-5 font-mono-label text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{T.the_designer}</p>
-                        <div className="mt-2 flex items-center gap-2.5">
+                        <div className="mt-2 flex items-center gap-2">
                           <AppTile href="https://www.facebook.com/aniszeribi17" label="Designer on Facebook" testId="link-designer-facebook" bg="#1877F2">
-                            <BrandIcon d={BRAND_PATHS.facebook} className="h-5 w-5" />
+                            <BrandIcon d={BRAND_PATHS.facebook} className="h-4 w-4" />
                           </AppTile>
                           <AppTile href="https://www.instagram.com/aniszeribi17" label="Designer on Instagram" testId="link-designer-instagram" bg="linear-gradient(45deg, #FEDA75, #FA7E1E, #D62976, #962FBF, #4F5BD5)">
-                            <BrandIcon d={BRAND_PATHS.instagram} className="h-5 w-5" />
+                            <BrandIcon d={BRAND_PATHS.instagram} className="h-4 w-4" />
                           </AppTile>
                           <AppTile href="https://www.tiktok.com/@aniszeribi17" label="Designer on TikTok" testId="link-designer-tiktok" bg="#000000" ring>
-                            <BrandIcon d={BRAND_PATHS.tiktok} className="h-5 w-5" />
+                            <BrandIcon d={BRAND_PATHS.tiktok} className="h-4 w-4" />
                           </AppTile>
                           <AppTile href="https://x.com/aniszeribi17" label="Designer on X" testId="link-designer-x" bg="#000000" ring>
-                            <BrandIcon d={BRAND_PATHS.x} className="h-5 w-5" />
+                            <BrandIcon d={BRAND_PATHS.x} className="h-4 w-4" />
                           </AppTile>
                           <AppTile href="https://www.snapchat.com/add/aniszeribi17" label="Designer on Snapchat" testId="link-designer-snapchat" bg="#FFFC00">
-                            <BrandIcon d={BRAND_PATHS.snapchat} className="h-5 w-5" />
+                            <BrandIcon d={BRAND_PATHS.snapchat} className="h-4 w-4" />
                           </AppTile>
                           <AppTile href="https://www.youtube.com/@aniszeribi17" label="Designer on YouTube" testId="link-designer-youtube" bg="#FF0000">
-                            <BrandIcon d={BRAND_PATHS.youtube} className="h-5 w-5" />
+                            <BrandIcon d={BRAND_PATHS.youtube} className="h-4 w-4" />
                           </AppTile>
                         </div>
                         {statsGateOpen && (
@@ -3136,6 +3156,7 @@ interface StoredConversation {
   at: number;
   messages: LumenChatMessage[];
   projectId?: number;
+  pinned?: boolean;
 }
 
 let talkStoreCache: { list: StoredConversation[]; currentId: string; messages: LumenChatMessage[] } | null = null;
