@@ -197,21 +197,31 @@ function Home() {
     try { return window.localStorage.getItem('lumenx_signature') !== 'off'; } catch { return true; }
   });
 
+  const talkOpenRef = useRef(talkOpen);
+  talkOpenRef.current = talkOpen;
+
   useEffect(() => {
-    let played = false;
-    try { played = window.sessionStorage.getItem('lumenx_signature_played') === '1'; } catch { played = false; }
+    let signaturePlayed = false;
+    let greetingPlayed = false;
+    try {
+      signaturePlayed = window.sessionStorage.getItem('lumenx_signature_played') === '1';
+      greetingPlayed = window.sessionStorage.getItem('lumenx_greeting_played') === '1';
+    } catch { /* ignore */ }
     let enabled = true;
     try { enabled = window.localStorage.getItem('lumenx_signature') !== 'off'; } catch { enabled = true; }
-    if (played || !enabled) return;
+    if (!enabled || (signaturePlayed && greetingPlayed)) return;
     const disarm = () => {
       window.removeEventListener('pointerdown', play);
       window.removeEventListener('keydown', play);
     };
-    const play = () => {
+    const playSound = (src: string, flag: string, alsoFlag?: string) => {
       try {
-        const audio = new Audio('/dabdoob-hello.mp3');
+        const audio = new Audio(src);
         void audio.play().then(() => {
-          try { window.sessionStorage.setItem('lumenx_signature_played', '1'); } catch { /* ignore */ }
+          try {
+            window.sessionStorage.setItem(flag, '1');
+            if (alsoFlag) window.sessionStorage.setItem(alsoFlag, '1');
+          } catch { /* ignore */ }
           disarm();
         }).catch(() => {
           // the browser demands a first touch — arm it and stay silent until then
@@ -220,9 +230,44 @@ function Home() {
         });
       } catch { /* ignore */ }
     };
+    const play = () => {
+      let g = false;
+      let sg = false;
+      try {
+        g = window.sessionStorage.getItem('lumenx_greeting_played') === '1';
+        sg = window.sessionStorage.getItem('lumenx_signature_played') === '1';
+      } catch { /* ignore */ }
+      if (talkOpenRef.current && !g) playSound('/dabdoob-greeting.mp3', 'lumenx_greeting_played', 'lumenx_signature_played');
+      else if (!sg) playSound('/dabdoob-hello.mp3', 'lumenx_signature_played');
+      else disarm();
+    };
     play();
     return disarm;
   }, []);
+
+  // Dabdoob introduces himself when the visitor enters his chat later in the session
+  const talkPrevRef = useRef(talkOpen);
+  useEffect(() => {
+    const was = talkPrevRef.current;
+    talkPrevRef.current = talkOpen;
+    if (!talkOpen || was) return;
+    let g = false;
+    let enabled = true;
+    try {
+      g = window.sessionStorage.getItem('lumenx_greeting_played') === '1';
+      enabled = window.localStorage.getItem('lumenx_signature') !== 'off';
+    } catch { /* ignore */ }
+    if (g || !enabled) return;
+    try {
+      const audio = new Audio('/dabdoob-greeting.mp3');
+      void audio.play().then(() => {
+        try {
+          window.sessionStorage.setItem('lumenx_greeting_played', '1');
+          window.sessionStorage.setItem('lumenx_signature_played', '1');
+        } catch { /* ignore */ }
+      }).catch(() => { /* the next touch will offer it */ });
+    } catch { /* ignore */ }
+  }, [talkOpen]);
 
   useEffect(() => {
     const trimmed = talkMessages.slice(-60).map((m) => ({ ...m, audioUrl: undefined, imageData: undefined, videoData: undefined, artUrl: undefined, artPrompt: undefined }));
