@@ -5331,6 +5331,7 @@ function GeneralChat({
           <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-white/60">
             {isSending ? (<>{workingDots}<span>{T.is_working}</span></>) : (<span>{T.tagline}</span>)}
           </p>
+          <p className="font-bubble mt-1.5 text-[13px] font-semibold leading-snug text-primary">{T.dabdoob_motto}</p>
         </div>
         <button type="button" onClick={onClearHistory} data-testid="button-talk-new-top" aria-label={T.nav_new_chat} className="absolute left-0 top-0 grid h-11 w-11 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary/40">
           <Plus className="h-5 w-5" strokeWidth={1.9} />
