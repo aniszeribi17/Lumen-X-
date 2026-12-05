@@ -3688,6 +3688,30 @@ function NewsDoor({ language }: { language: LumenLanguage }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language]);
 
+  const [chat, setChat] = useState<{ role: 'user' | 'assistant'; text: string; sources?: { title: string; uri: string }[] }[]>([]);
+  const [chatInput, setChatInput] = useState('');
+  const [chatBusy, setChatBusy] = useState(false);
+  const [chatError, setChatError] = useState('');
+
+  const sendChat = async () => {
+    const text = chatInput.trim();
+    if (!text || chatBusy) return;
+    setChatInput('');
+    setChatError('');
+    const history = chat.slice(-4).map((m) => `${m.role === 'user' ? 'Visitor' : 'Lumen'}: ${m.text.slice(0, 300)}`).join('\n');
+    const framed = `You are the chat inside the Your News section of an app. The visitor is asking for news in conversation. Give the LATEST news matching their request, with dates, briefly and clearly.${history ? `\nConversation so far:\n${history}` : ''}\nVisitor's new request: ${text}`;
+    setChat((prev) => [...prev, { role: 'user', text }]);
+    setChatBusy(true);
+    try {
+      const res = await researchTopic({ question: framed, language });
+      setChat((prev) => [...prev, { role: 'assistant', text: res.answer, sources: res.sources }]);
+    } catch (sendError) {
+      setChatError(sendError instanceof Error && sendError.message ? sendError.message : 'News could not be loaded. Try again.');
+    } finally {
+      setChatBusy(false);
+    }
+  };
+
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-news-door">
 
@@ -3739,6 +3763,56 @@ function NewsDoor({ language }: { language: LumenLanguage }) {
           ))}
         </div>
       )}
+
+      <div className="mt-6 border-t border-border/70 pt-5">
+        {chat.length > 0 && (
+          <div className="space-y-3">
+            {chat.map((m, i) => (
+              m.role === 'user' ? (
+                <div key={i} className="ml-auto w-fit max-w-[92%] rounded-2xl rounded-br-md bg-primary/15 px-4 py-2.5">
+                  <p className="whitespace-pre-wrap text-sm leading-6 text-foreground" dir="auto">{m.text}</p>
+                </div>
+              ) : (
+                <div key={i} className="rounded-2xl rounded-bl-md border border-border/70 bg-background/35 px-4 py-3">
+                  <p className="whitespace-pre-wrap text-sm leading-6 text-foreground" dir="auto">{m.text}</p>
+                  {m.sources && m.sources.length > 0 && (
+                    <ul className="mt-2 space-y-1 border-t border-border/50 pt-2">
+                      {m.sources.map((source, si) => (
+                        <li key={si} className="text-xs leading-5">
+                          <a href={source.uri} target="_blank" rel="noreferrer" className="text-primary underline decoration-primary/40 underline-offset-2 transition-colors hover:decoration-primary" dir="auto">{source.title}</a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )
+            ))}
+          </div>
+        )}
+        {chatBusy && (
+          <div className="mt-4 flex items-center gap-2.5 text-sm text-muted-foreground" aria-live="polite">
+            <span className="thinking-dots" aria-hidden="true"><span /><span /><span /></span>
+            {T.thinking}
+          </div>
+        )}
+        {chatError && (
+          <p className="mt-3 text-sm leading-6 text-destructive" role="alert">{chatError}</p>
+        )}
+        <div className="mt-4 flex items-center gap-2">
+          <input
+            value={chatInput}
+            onChange={(event) => setChatInput(event.target.value)}
+            onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void sendChat(); } }}
+            data-testid="input-news-chat" dir="auto"
+            placeholder={T.followup_ph}
+            maxLength={500}
+            className="h-11 min-w-0 flex-1 rounded-lg border border-border/90 bg-background/40 px-3.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/55 focus:border-primary/50"
+          />
+          <button type="button" onClick={() => void sendChat()} disabled={!chatInput.trim() || chatBusy} data-testid="button-news-chat-send" aria-label="Send" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition-all duration-200 hover:bg-primary/90 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-50">
+            <Send className="h-4 w-4" strokeWidth={1.8} />
+          </button>
+        </div>
+      </div>
     </article>
   );
 }
