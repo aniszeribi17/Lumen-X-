@@ -1492,7 +1492,10 @@ app.post('/api/lumen/general-chat', async (req, res) => {
   const memoryNote = typeof body.memory === 'string' && body.memory.trim()
     ? `\n\nFacts the user asked you to remember about them, written by the user in Settings. Use them naturally when relevant, and never recite them back unasked:\n${body.memory.trim().slice(0, 1500)}`
     : '';
-  const systemText = buildGeneralSystemPrompt(LANGUAGE_LABELS[language]) + memoryNote;
+  const voiceNote = body.voiceCall === true
+    ? '\n\nYou are in a LIVE VOICE CALL with the user right now. Reply the way a person talks, not the way a person writes: at most two short sentences, warm and direct, no lists, no headings, no markdown, no long explanations. If the user wants more, they will ask.'
+    : '';
+  const systemText = buildGeneralSystemPrompt(LANGUAGE_LABELS[language]) + memoryNote + voiceNote;
 
   if (!lastImage && !lastVideo && wantsFreshInfo(messages[messages.length - 1].text)) {
     const grounded = await groundedChatReply(apiKey, systemText, contents);
