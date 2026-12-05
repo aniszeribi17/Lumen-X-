@@ -2564,7 +2564,7 @@ function Home() {
         <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/70 sm:items-center sm:p-6" role="dialog" aria-modal="true">
           <div className="w-full max-w-sm rounded-t-3xl border border-border/80 bg-[#101214] p-5 sm:rounded-3xl">
             <div className="flex items-start justify-between">
-              <img src="/dabdoob-face.png" alt="" className="h-14 w-14 rounded-full object-cover" />
+              <img src="/lumen-logo-clear.png" alt="LUMEN X" className="h-20 w-20" />
               <button type="button" onClick={() => setAuthOpen(false)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full border border-border/80 text-muted-foreground"><X className="h-4 w-4" strokeWidth={1.8} /></button>
             </div>
             <h3 className="mt-3 text-lg font-semibold text-foreground">{authMode === 'in' ? T.auth_title_in : T.auth_title_up}</h3>
