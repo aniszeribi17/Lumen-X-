@@ -8,8 +8,10 @@
     <meta name="robots" content="index, follow" />
     <meta property="og:title" content="Lumen X" />
     <meta property="og:description" content="Lumen X understands what you are seeing, explains what it means, and helps you decide what to do next." />
+    <meta property="og:image" content="https://lumen-x.onrender.com/og-image.png" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://lumen-x.onrender.com/og-image.png" />
     <meta name="twitter:title" content="Lumen X" />
     <meta name="twitter:description" content="Lumen X understands what you are seeing, explains what it means, and helps you decide what to do next." />
     <meta name="theme-color" content="#0a0b0a" />
@@ -71,11 +73,6 @@
           navigator.serviceWorker.register('/sw.js');
         });
       }
-        </script>
-        <script>
-          window.addEventListener('appinstalled', function () {
-            try { fetch('/api/stats/install', { method: 'POST', keepalive: true }); } catch (e) {}
-          });
         </script>
   </body>
 </html>
