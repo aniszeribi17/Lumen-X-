@@ -4512,7 +4512,7 @@ function speakNow(utterance: SpeechSynthesisUtterance) {
   if (synth.speaking || synth.pending) {
     // Android browsers drop an utterance spoken immediately after cancel()
     synth.cancel();
-    window.setTimeout(speak, 90);
+    window.setTimeout(speak, 260);
     return;
   }
   if (synth.getVoices().length === 0) {
@@ -5119,8 +5119,22 @@ function GeneralChat({
     const voice = resolveSpeakVoice(spokenLang);
     if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
     else utterance.lang = VOICE_LOCALE[spokenLang];
-    utterance.onend = () => setSpeakingIndex(null);
-    utterance.onerror = () => setSpeakingIndex(null);
+    const startedAt = Date.now();
+    let retried = false;
+    const finishSpeak = () => {
+      if (!retried && Date.now() - startedAt < 700 && text.trim().length > 20) {
+        retried = true;
+        const retry = new SpeechSynthesisUtterance(text);
+        retry.lang = utterance.lang;
+        retry.onend = () => setSpeakingIndex(null);
+        retry.onerror = () => setSpeakingIndex(null);
+        window.setTimeout(() => speakNow(retry), 260);
+        return;
+      }
+      setSpeakingIndex(null);
+    };
+    utterance.onend = finishSpeak;
+    utterance.onerror = finishSpeak;
     setSpeakingIndex(index);
     speakNow(utterance);
   };
@@ -5173,8 +5187,24 @@ function GeneralChat({
     if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
     else utterance.lang = VOICE_LOCALE[spokenLang];
     let ended = false;
+    let retriedSpeak = false;
+    let speakStartedAt = Date.now();
+    const armWatchdog = () => window.setTimeout(() => finish(), Math.min(20000, 3000 + spoken.length * 90));
+    let watchdog = armWatchdog();
     const finish = (event?: { error?: string }) => {
       if (ended) return;
+      if (!retriedSpeak && Date.now() - speakStartedAt < 700 && spoken.length > 20) {
+        retriedSpeak = true;
+        window.clearTimeout(watchdog);
+        const retry = new SpeechSynthesisUtterance(spoken);
+        retry.lang = VOICE_LOCALE[spokenLang];
+        retry.onend = () => finish();
+        retry.onerror = (e) => finish(e as { error?: string });
+        speakStartedAt = Date.now();
+        watchdog = armWatchdog();
+        window.setTimeout(() => speakNow(retry), 260);
+        return;
+      }
       ended = true;
       window.clearTimeout(watchdog);
       if (event?.error && ['synthesis-failed', 'not-allowed', 'language-unavailable', 'voice-unavailable', 'audio-busy'].includes(event.error)) {
@@ -5182,7 +5212,6 @@ function GeneralChat({
       }
       onEnd();
     };
-    const watchdog = window.setTimeout(() => finish(), Math.min(20000, 3000 + spoken.length * 90));
     utterance.onend = () => finish();
     utterance.onerror = (event) => finish(event as { error?: string });
     speakNow(utterance);
