@@ -4,7 +4,7 @@
 /*
   Lumen X design tokens — frozen design (see ../DESIGN.md).
   Colors are the exact values of the original app:
-  background #0f1015, foreground #f2f3ec, primary (lime) #d5ff3d,
+  background #0f1015, foreground #f2f3ec, primary (emerald crystal body, sampled from the official emblem) #2eb27e,
   accent (cyan) #4fe1f8, card #15171e, border #2d3139, radius 0.85rem.
 */
 @theme {
@@ -12,12 +12,12 @@
   --color-foreground: #f2f3ec;
   --color-border: #2d3139;
   --color-input: #2d3139;
-  --color-ring: #d5ff3d;
+  --color-ring: #2eb27e;
   --color-card: #15171e;
   --color-card-foreground: #f2f3ec;
   --color-popover: #15171e;
   --color-popover-foreground: #f2f3ec;
-  --color-primary: #d5ff3d;
+  --color-primary: #2eb27e;
   --color-primary-foreground: #0f1015;
   --color-secondary: #1e2229;
   --color-secondary-foreground: #f2f3ec;
@@ -101,11 +101,11 @@ select option {
   position: absolute;
   width: 30rem;
   height: 30rem;
-  border: 1px solid rgb(213 255 61 / 0.13);
+  border: 1px solid rgb(46 178 126 / 0.13);
   border-radius: 999px;
   transform: rotate(-22deg);
   box-shadow:
-    0 0 0 5rem rgb(213 255 61 / 0.018),
+    0 0 0 5rem rgb(46 178 126 / 0.018),
     0 0 0 10rem rgb(79 225 248 / 0.012);
 }
 
@@ -126,22 +126,27 @@ select option {
 }
 
 .font-bubble { font-family: 'Baloo 2', 'Inter', ui-sans-serif, system-ui, sans-serif; }
+.bg-primary {
+  background-image:
+    linear-gradient(180deg, rgb(235 255 242 / 0.6), rgb(235 255 242 / 0) 16%),
+    linear-gradient(158deg, rgb(125 228 173 / 0.8) 0%, rgb(125 228 173 / 0.14) 42%, rgb(3 60 36 / 0.5) 100%);
+}
 .brand-mark {
-  background: #d5ff3d;
+  background: #2eb27e;
   color: #0f1015;
   box-shadow:
-    0 0 0 5px rgb(213 255 61 / 0.05),
-    0 12px 35px -18px rgb(213 255 61 / 0.8);
+    0 0 0 5px rgb(46 178 126 / 0.05),
+    0 12px 35px -18px rgb(46 178 126 / 0.8);
 }
 
 .status-dot {
   box-shadow:
-    0 0 0 4px rgb(213 255 61 / 0.08),
-    0 0 18px rgb(213 255 61 / 0.35);
+    0 0 0 4px rgb(46 178 126 / 0.08),
+    0 0 18px rgb(46 178 126 / 0.35);
 }
 
 .signal-line {
-  background: linear-gradient(90deg, #d5ff3d, #4fe1f8);
+  background: linear-gradient(90deg, #2eb27e, #4fe1f8);
 }
 
 .luminous-panel {
@@ -160,16 +165,16 @@ select option {
 }
 
 .input-frame:focus-within {
-  border-color: rgb(213 255 61 / 0.68);
+  border-color: rgb(46 178 126 / 0.68);
   background: rgb(15 16 21 / 0.85);
   box-shadow:
-    0 0 0 4px rgb(213 255 61 / 0.055),
+    0 0 0 4px rgb(46 178 126 / 0.055),
     inset 0 1px 0 rgb(242 243 236 / 0.05);
 }
 
 .result-summary {
   background:
-    radial-gradient(circle at 92% 0%, rgb(213 255 61 / 0.13), transparent 16rem),
+    radial-gradient(circle at 92% 0%, rgb(46 178 126 / 0.13), transparent 16rem),
     #191c26;
 }
 
@@ -238,8 +243,8 @@ select option {
   }
 }
 @keyframes brand-breathe {
-  0%, 100% { box-shadow: 0 0 0 0 rgb(213 255 61 / 0); }
-  50% { box-shadow: 0 0 16px 2px rgb(213 255 61 / 0.35); }
+  0%, 100% { box-shadow: 0 0 0 0 rgb(46 178 126 / 0); }
+  50% { box-shadow: 0 0 16px 2px rgb(46 178 126 / 0.35); }
 }
 
 .brand-mark {
@@ -257,7 +262,7 @@ select option {
   width: 9px;
   height: 9px;
   border-radius: 9999px;
-  background: #d5ff3d;
+  background: #2eb27e;
   opacity: 0.4;
   animation: thinking-dot 1.05s ease-in-out infinite;
   will-change: transform, opacity;

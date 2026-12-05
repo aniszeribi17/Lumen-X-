@@ -3835,7 +3835,7 @@ async function shareEarCard(result: LumenEarResult, language: LumenLanguage): Pr
     const s = 72;
     const grad = ctx.createLinearGradient(cx - s, cy - s, cx + s, cy + s);
     grad.addColorStop(0, '#6ee7b7');
-    grad.addColorStop(1, '#a3e635');
+    grad.addColorStop(1, '#2eb27e');
     ctx.strokeStyle = grad;
     ctx.lineWidth = 38;
     ctx.lineCap = 'round';
@@ -3853,7 +3853,7 @@ async function shareEarCard(result: LumenEarResult, language: LumenLanguage): Pr
   ctx.fillStyle = '#6ee7b7';
   ctx.font = '600 34px system-ui, sans-serif';
   ctx.fillText(uiText(language).nav_ear, cx, 516);
-  ctx.fillStyle = 'rgba(163,230,53,0.5)';
+  ctx.fillStyle = 'rgba(125,228,173,0.5)';
   ctx.fillRect(cx - 60, 552, 120, 3);
   ctx.textAlign = 'left';
   const song = result.song;
@@ -4675,7 +4675,7 @@ async function shareAnswerAsImage(text: string, language: LumenLanguage): Promis
   const s = 72;
   const grad = ctx.createLinearGradient(cx - s, cy - s, cx + s, cy + s);
   grad.addColorStop(0, '#6ee7b7');
-  grad.addColorStop(1, '#a3e635');
+  grad.addColorStop(1, '#2eb27e');
   ctx.strokeStyle = grad;
   ctx.lineWidth = 38;
   ctx.lineCap = 'round';
@@ -4692,7 +4692,7 @@ async function shareAnswerAsImage(text: string, language: LumenLanguage): Promis
   ctx.fillStyle = 'rgba(244,247,242,0.55)';
   ctx.font = '400 30px system-ui, sans-serif';
   ctx.fillText(uiText(language).tagline, cx, 432);
-  ctx.fillStyle = 'rgba(163,230,53,0.5)';
+  ctx.fillStyle = 'rgba(125,228,173,0.5)';
   ctx.fillRect(cx - 60, 474, 120, 3);
   const body = text.length > 640 ? text.slice(0, 640).trimEnd() + '…' : text;
   ctx.fillStyle = '#e8ede6';
@@ -5319,9 +5319,9 @@ function GeneralChat({
   );
 
   return (
-    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" style={{ backgroundImage: 'radial-gradient(ellipse 75% 340px at 50% 0%, rgba(163,230,53,0.13), transparent 70%)' }} dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-general-chat">
+    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" style={{ backgroundImage: 'radial-gradient(ellipse 75% 340px at 50% 0%, rgba(125,228,173,0.13), transparent 70%)' }} dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-general-chat">
       <div className="relative flex flex-col items-center pt-2 text-center">
-        <img src="/dabdoob-face.png" alt="Lumen X" className="h-24 w-24 rounded-full border-2 border-primary object-cover shadow-[0_0_50px_rgba(163,230,53,0.25)]" />
+        <img src="/dabdoob-face.png" alt="Lumen X" className="h-24 w-24 rounded-full border-2 border-primary object-cover shadow-[0_0_50px_rgba(125,228,173,0.25)]" />
         <div className="mt-4 rounded-2xl border border-white/10 bg-black/40 px-6 py-3">
           <h2 className="font-bubble text-xl font-bold leading-tight text-white">Dabdoob</h2>
           <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-white/60">
@@ -5534,10 +5534,10 @@ function GeneralChat({
         <p className="mt-1 text-xs text-muted-foreground">{T.designed_by}</p>
       </div>
       {callOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center bg-[#060807] px-5 pb-8 pt-14" style={{ backgroundImage: 'radial-gradient(ellipse 90% 55% at 50% 16%, rgba(163,230,53,0.14), transparent 62%)' }} dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="panel-voice-call">
+        <div className="fixed inset-0 z-50 flex flex-col items-center bg-[#060807] px-5 pb-8 pt-14" style={{ backgroundImage: 'radial-gradient(ellipse 90% 55% at 50% 16%, rgba(125,228,173,0.14), transparent 62%)' }} dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="panel-voice-call">
           <div className="relative mt-4">
             {(isRecording || callSpeaking) && (<span className="absolute inset-0 animate-ping rounded-full bg-primary/25" />)}
-            <img src="/dabdoob-face.png" alt="Lumen X" className="relative h-40 w-40 rounded-full border-2 border-primary object-cover shadow-[0_0_60px_rgba(163,230,53,0.3)]" />
+            <img src="/dabdoob-face.png" alt="Lumen X" className="relative h-40 w-40 rounded-full border-2 border-primary object-cover shadow-[0_0_60px_rgba(125,228,173,0.3)]" />
           </div>
           <div className="mt-6 rounded-2xl border border-white/10 bg-white/[.05] px-6 py-3 text-center">
             <h3 className="font-bubble text-2xl font-bold leading-tight text-white">Dabdoob</h3>
