@@ -1046,7 +1046,7 @@ function Home() {
     setTalkError('');
   };
 
-  const sendTalkVoice = async (voiceText: string, audioUrl: string, heardLang?: LumenLanguage) => {
+  const sendTalkVoice = async (voiceText: string, audioUrl: string, heardLang?: LumenLanguage, inCall?: boolean) => {
     const text = voiceText.trim();
     if (!text || isTalking) return;
     const nextMessages: LumenChatMessage[] = [...talkMessages, { role: 'user', text, at: Date.now(), ...(audioUrl ? { audioUrl } : {}) }];
@@ -1056,7 +1056,7 @@ function Home() {
     const talkRequestId = ++talkRequestIdRef.current;
     let streamed = '';
     try {
-      const reply = await generalChatStream({ messages: nextMessages, language: heardLang ?? language }, (chunk) => {
+      const reply = await generalChatStream({ messages: nextMessages, language: heardLang ?? language, voiceCall: inCall === true }, (chunk) => {
         if (talkRequestId !== talkRequestIdRef.current) return;
         streamed += chunk;
         setTalkMessages([...nextMessages, { role: 'assistant', text: streamed, at: Date.now(), ...(heardLang ? { voiceLang: heardLang } : {}) }]);
@@ -1067,7 +1067,7 @@ function Home() {
       if (talkRequestId !== talkRequestIdRef.current) return;
       if (!streamed) {
         try {
-          const reply = await generalChat({ messages: nextMessages, language: heardLang ?? language });
+          const reply = await generalChat({ messages: nextMessages, language: heardLang ?? language, voiceCall: inCall === true });
           if (talkRequestId !== talkRequestIdRef.current) return;
           setTalkMessages([...nextMessages, { role: 'assistant', text: reply, at: Date.now(), ...(heardLang ? { voiceLang: heardLang } : {}) }]);
         } catch (fallbackError) {
@@ -2205,7 +2205,7 @@ function Home() {
                     input={talkInput}
                     onInputChange={setTalkInput}
                     onSend={() => void sendTalk()}
-                    onSendVoice={(text, audioUrl, lang) => void sendTalkVoice(text, audioUrl, lang)}
+                    onSendVoice={(text, audioUrl, lang, inCall) => void sendTalkVoice(text, audioUrl, lang, inCall)}
                     onSendFile={(text, name, content) => void sendTalkFile(text, name, content)}
                     onSendImage={(text, data) => void sendTalkImage(text, data)}
                     onSendVideo={(text, data) => void sendTalkVideo(text, data)}
@@ -4812,7 +4812,7 @@ function GeneralChat({
   input: string;
   onInputChange: (value: string) => void;
   onSend: () => void;
-  onSendVoice: (text: string, audioUrl: string, lang?: LumenLanguage) => void;
+  onSendVoice: (text: string, audioUrl: string, lang?: LumenLanguage, inCall?: boolean) => void;
   onSendFile: (text: string, fileName: string, fileText: string) => void;
   onSendImage: (text: string, imageData: string) => void;
   onSendVideo: (text: string, videoData: string) => void;
@@ -4979,6 +4979,7 @@ function GeneralChat({
   }, []);
 
   const stopRecording = () => {
+    clearVad();
     recognitionRef.current?.stop();
     if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop();
     setIsRecording(false);
@@ -5008,21 +5009,26 @@ function GeneralChat({
             if (typeof reader.result === 'string') {
               const heard = await transcribeAudio(reader.result);
               if (heard.transcript) {
-                onSendVoice(heard.transcript, url, heard.language ?? undefined);
+                emptyRelistenRef.current = 0;
+                onSendVoice(heard.transcript, url, heard.language ?? undefined, voiceModeRef.current);
                 sent = true;
               }
             }
           } catch { /* fall back to the browser transcript below */ }
           if (!sent) {
             const text = transcriptRef.current.trim();
-            if (text) onSendVoice(text, url);
+            if (text) onSendVoice(text, url, undefined, voiceModeRef.current);
+            else if (voiceModeRef.current && !callMutedRef.current && emptyRelistenRef.current < 1) {
+              emptyRelistenRef.current += 1;
+              window.setTimeout(() => { if (voiceModeRef.current && !callMutedRef.current) void startRecording(); }, 300);
+            }
             else setFileError(T.voice_fail);
           }
           setIsTranscribing(false);
         };
         reader.onerror = () => {
           const text = transcriptRef.current.trim();
-          if (text) onSendVoice(text, url);
+          if (text) onSendVoice(text, url, undefined, voiceModeRef.current);
           setIsTranscribing(false);
         };
         reader.readAsDataURL(blob);
@@ -5055,6 +5061,35 @@ function GeneralChat({
       recognition.start();
     }
     setIsRecording(true);
+    if (!RecognitionCtor && streamRef.current) {
+      try {
+        const ctx = new AudioContext();
+        const source = ctx.createMediaStreamSource(streamRef.current);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        source.connect(analyser);
+        const data = new Uint8Array(analyser.fftSize);
+        const startedAt = Date.now();
+        let lastLoudAt = 0;
+        let loudMs = 0;
+        let lastTick = startedAt;
+        const timer = window.setInterval(() => {
+          if (!recorderRef.current || recorderRef.current.state === 'inactive') { clearVad(); return; }
+          analyser.getByteTimeDomainData(data);
+          let sum = 0;
+          for (let i = 0; i < data.length; i++) { const v = (data[i] - 128) / 128; sum += v * v; }
+          const rms = Math.sqrt(sum / data.length);
+          const now = Date.now();
+          if (rms > 0.03) { lastLoudAt = now; loudMs += now - lastTick; }
+          lastTick = now;
+          if ((lastLoudAt > 0 && loudMs > 250 && now - lastLoudAt > 1400 && now - startedAt > 1200) || now - startedAt > 30000) {
+            clearVad();
+            stopRecording();
+          }
+        }, 150);
+        vadRef.current = { ctx, timer };
+      } catch { /* silence detection is an enhancement only */ }
+    }
   };
 
   const toggleVoice = () => {
@@ -5096,6 +5131,28 @@ function GeneralChat({
   const [callMuted, setCallMuted] = useState(false);
   const callMutedRef = useRef(false);
   const [callSpeaking, setCallSpeaking] = useState(false);
+  const vadRef = useRef<{ ctx: AudioContext; timer: number } | null>(null);
+  const emptyRelistenRef = useRef(0);
+  const clearVad = () => {
+    if (vadRef.current) {
+      window.clearInterval(vadRef.current.timer);
+      void vadRef.current.ctx.close().catch(() => undefined);
+      vadRef.current = null;
+    }
+  };
+
+  const capSpoken = (value: string) => {
+    const clean = value.replace(/[*#_`>\[\]]/g, '').replace(/\s+/g, ' ').trim();
+    if (clean.length <= 300) return clean;
+    const sentences = clean.match(/[^.!?\u061f]+[.!?\u061f]+/g) ?? [];
+    let out = '';
+    for (const sentence of sentences) {
+      if ((out + sentence).length > 300) break;
+      out += sentence;
+      if (out.length > 140) break;
+    }
+    return (out || clean.slice(0, 300)).trim();
+  };
 
   const speakForVoiceMode = (text: string, taggedLang: LumenLanguage | undefined, onEnd: () => void) => {
     if (!('speechSynthesis' in window)) { onEnd(); return; }
@@ -5108,7 +5165,7 @@ function GeneralChat({
           : detected === 'ru' && (language === 'ru' || language === 'uk')
             ? language
             : (detected ?? language);
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(capSpoken(text));
     const voice = resolveSpeakVoice(spokenLang);
     if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
     else utterance.lang = VOICE_LOCALE[spokenLang];
@@ -5137,6 +5194,7 @@ function GeneralChat({
   }, [messages, isSending, isRecording, isTranscribing, voiceMode]);
 
   const openCall = () => {
+    emptyRelistenRef.current = 0;
     setCallOpen(true);
     setCallMuted(false);
     callMutedRef.current = false;
@@ -5177,7 +5235,17 @@ function GeneralChat({
 
   const handleCallMic = () => {
     if (isRecording) { stopRecording(); return; }
-    if (isSending || isTranscribing || callSpeaking) return;
+    if (callSpeaking) {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      window.setTimeout(() => {
+        if (voiceModeRef.current && !callMutedRef.current && !isRecording && !isTranscribing && !isSending) {
+          setCallSpeaking(false);
+          void startRecording();
+        }
+      }, 450);
+      return;
+    }
+    if (isSending || isTranscribing) return;
     if (callMuted) {
       setCallMuted(false);
       callMutedRef.current = false;

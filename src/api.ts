@@ -238,6 +238,7 @@ export interface LumenGeneralInput {
   messages: LumenChatMessage[];
   language: LumenLanguage;
   memory?: string;
+  voiceCall?: boolean;
 }
 
 function withMemory(input: LumenGeneralInput): LumenGeneralInput {
