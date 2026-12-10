@@ -938,8 +938,8 @@ function Home() {
     }
   };
 
-  const sendTalk = async () => {
-    const text = talkInput.trim();
+  const sendTalk = async (overrideText?: string) => {
+    const text = (overrideText ?? talkInput).trim();
     if (!text || isTalking) return;
     const drawPrompt = drawPromptFrom(text);
     if (drawPrompt) {
@@ -2232,6 +2232,7 @@ function Home() {
                     input={talkInput}
                     onInputChange={setTalkInput}
                     onSend={() => void sendTalk()}
+                    onSendExample={(text) => void sendTalk(text)}
                     onSendVoice={(text, audioUrl, lang, inCall) => void sendTalkVoice(text, audioUrl, lang, inCall)}
                     onSendFile={(text, name, content) => void sendTalkFile(text, name, content)}
                     onSendImage={(text, data) => void sendTalkImage(text, data)}
@@ -4913,6 +4914,7 @@ function GeneralChat({
   input,
   onInputChange,
   onSend,
+  onSendExample,
   onSendVoice,
   onSendFile,
   onSendImage,
@@ -4928,6 +4930,7 @@ function GeneralChat({
   input: string;
   onInputChange: (value: string) => void;
   onSend: () => void;
+  onSendExample: (text: string) => void;
   onSendVoice: (text: string, audioUrl: string, lang?: LumenLanguage, inCall?: boolean) => void;
   onSendFile: (text: string, fileName: string, fileText: string) => void;
   onSendImage: (text: string, imageData: string) => void;
@@ -5455,7 +5458,38 @@ function GeneralChat({
         )}
       </div>
       {messages.length === 0 && (
-        <p className="mt-4 text-center text-sm leading-6 text-muted-foreground">{T.chat_intro}</p>
+        <>
+          <p className="mt-4 text-center text-sm leading-6 text-muted-foreground">{T.chat_intro}</p>
+          <div className="mt-5" data-testid="ready-examples">
+            <p className="mb-2.5 flex items-center justify-center gap-1.5 text-center font-mono-label text-[9px] uppercase tracking-[.2em] text-primary">
+              <Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />
+              {T.examples_title}
+            </p>
+            <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+              {([
+                { label: T.ex_shield_label, text: T.ex_shield_text, Icon: ShieldAlert, id: 'shield' },
+                { label: T.ex_long_label, text: T.ex_long_text, Icon: ScrollText, id: 'long' },
+                { label: T.ex_study_label, text: T.ex_study_text, Icon: GraduationCap, id: 'study' },
+                { label: T.ex_plan_label, text: T.ex_plan_text, Icon: Compass, id: 'plan' },
+              ] as const).map(({ label, text, Icon, id }) => (
+                <button
+                  key={id}
+                  type="button"
+                  disabled={isSending}
+                  onClick={() => onSendExample(text)}
+                  data-testid={`button-example-${id}`}
+                  className="group flex items-center gap-2.5 rounded-2xl border border-primary/35 bg-gradient-to-br from-primary/[.14] to-primary/[.04] px-3.5 py-3 text-left shadow-[0_10px_30px_-18px_rgba(46,178,126,.9)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/70 hover:from-primary/[.22] active:translate-y-0 disabled:cursor-wait disabled:opacity-60"
+                >
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#7de4ad] to-[#2eb27e] text-[#06251a] shadow-[inset_0_1px_0_rgba(255,255,255,.45)]">
+                    <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+                  </span>
+                  <span className="min-w-0 flex-1 text-[13px] font-semibold leading-5 text-foreground" dir="auto">{label}</span>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-primary transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" strokeWidth={2} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
       )}
 
       {messages.length > 0 && (
