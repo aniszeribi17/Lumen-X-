@@ -3061,39 +3061,67 @@ function QuickActions({ text, language }: { text: string; language: LumenLanguag
   const copy = async (value: string) => {
     try { await navigator.clipboard.writeText(value); setCopiedValue(value); window.setTimeout(() => setCopiedValue(null), 1800); } catch { setCopiedValue(null); }
   };
-  const btn = 'flex min-h-[64px] flex-1 basis-[calc(50%-6px)] flex-col items-center justify-center gap-1 rounded-2xl border px-3 py-2.5 text-center transition-transform active:scale-95 sm:basis-0';
-  const style = { borderColor: 'rgba(125,228,173,.45)', background: 'linear-gradient(150deg,rgba(46,178,126,.22),rgba(46,178,126,.06))', boxShadow: '0 4px 18px rgba(46,178,126,.25)', color: '#eafff3' } as const;
-  const label = 'text-xs font-bold';
-  const sub = 'max-w-full truncate text-[10px] opacity-70';
+  const rowBase = 'flex w-full items-center gap-3 rounded-[22px] border px-4 py-3.5 text-start transition-transform active:scale-[.98]';
+  const primaryStyle = { borderColor: 'rgba(125,228,173,.65)', background: 'linear-gradient(135deg,#35c98a,#1d8f63 60%,#14684a)', boxShadow: '0 8px 28px rgba(46,178,126,.45), inset 0 1px 0 rgba(255,255,255,.35)', color: '#f2fff8' } as const;
+  const glassStyle = { borderColor: 'rgba(125,228,173,.38)', background: 'linear-gradient(150deg,rgba(46,178,126,.14),rgba(3,26,18,.72))', boxShadow: 'inset 0 1px 0 rgba(125,228,173,.22)', color: '#eafff3' } as const;
+  const iconBox = (bright: boolean) => ({ background: bright ? 'rgba(255,255,255,.18)' : 'rgba(46,178,126,.22)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,.25)' }) as const;
+  const Row = ({ icon, label, sub, bright, testid, href, onClick }: { icon: React.ReactNode; label: string; sub: string; bright?: boolean; testid: string; href?: string; onClick?: () => void }) => {
+    const inner = (<>
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl" style={iconBox(!!bright)}>{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[17px] font-black leading-tight">{label}</span>
+        <span className="block truncate text-xs font-semibold opacity-75" dir="auto">{sub}</span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 opacity-80 rtl:rotate-180" strokeWidth={2.2} />
+    </>);
+    const cls = rowBase; const st = bright ? primaryStyle : glassStyle;
+    return href
+      ? <a href={href} {...(href.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})} data-testid={testid} className={cls} style={st}>{inner}</a>
+      : <button type="button" onClick={onClick} data-testid={testid} className={cls} style={st}>{inner}</button>;
+  };
+  const kindIcon = (kind: QuickItem['kind'], cls: string) =>
+    kind === 'phone' ? <Phone className={cls} strokeWidth={2} /> :
+    kind === 'email' ? <Mail className={cls} strokeWidth={2} /> :
+    kind === 'link' ? <ArrowUpRight className={cls} strokeWidth={2.2} /> :
+    <Navigation className={cls} strokeWidth={2} />;
   return (
-    <div className="mt-3" data-testid="container-quick-actions">
-      <span className="mb-2 flex items-center gap-1.5 text-xs font-bold text-foreground"><Zap className="h-3.5 w-3.5" style={{ color: '#7de4ad' }} strokeWidth={2} />{T.quick_actions_title}</span>
-      <div className="flex flex-wrap gap-2">
-        {items.map((item) => {
-          const copyBtn = (
-            <button key={'copy-' + item.value} type="button" onClick={() => void copy(item.value)} data-testid="button-qa-copy" className={btn} style={style}>
-              {copiedValue === item.value ? <Check className="h-5 w-5" style={{ color: '#7de4ad' }} strokeWidth={2.2} /> : <Copy className="h-5 w-5" style={{ color: '#7de4ad' }} strokeWidth={1.9} />}
-              <span className={label}>{copiedValue === item.value ? T.qa_copied : T.qa_copy}</span>
-              <span className={sub} dir="auto">{item.value}</span>
-            </button>
-          );
-          if (item.kind === 'phone') return [
-            <a key={'call-' + item.value} href={'tel:' + item.value.replace(/[\s().-]/g, '')} data-testid="button-qa-call" className={btn} style={style}>
-              <Phone className="h-5 w-5" style={{ color: '#7de4ad' }} strokeWidth={1.9} /><span className={label}>{T.qa_call}</span><span className={sub} dir="ltr">{item.value}</span>
-            </a>, copyBtn];
-          if (item.kind === 'email') return [
-            <a key={'mail-' + item.value} href={'mailto:' + item.value} data-testid="button-qa-email" className={btn} style={style}>
-              <Mail className="h-5 w-5" style={{ color: '#7de4ad' }} strokeWidth={1.9} /><span className={label}>{T.qa_email}</span><span className={sub} dir="ltr">{item.value}</span>
-            </a>, copyBtn];
-          if (item.kind === 'link') return [
-            <a key={'open-' + item.value} href={item.value} target="_blank" rel="noreferrer" data-testid="button-qa-open" className={btn} style={style}>
-              <ArrowUpRight className="h-5 w-5" style={{ color: '#7de4ad' }} strokeWidth={2} /><span className={label}>{T.qa_open}</span><span className={sub} dir="ltr">{item.value.replace(/^https?:\/\//, '')}</span>
-            </a>, copyBtn];
-          return [
-            <a key={'dir-' + item.value} href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(item.value)} target="_blank" rel="noreferrer" data-testid="button-qa-directions" className={btn} style={style}>
-              <Navigation className="h-5 w-5" style={{ color: '#7de4ad' }} strokeWidth={1.9} /><span className={label}>{T.qa_directions}</span><span className={sub} dir="auto">{item.value}</span>
-            </a>, copyBtn];
-        })}
+    <div className="mt-3 overflow-hidden rounded-[28px] p-3.5" data-testid="container-quick-actions"
+      style={{ background: 'linear-gradient(165deg, rgba(46,178,126,.18), rgba(3,26,18,.94) 48%, rgba(46,178,126,.10))', border: '1px solid rgba(125,228,173,.42)', boxShadow: '0 0 34px rgba(46,178,126,.28), inset 0 1px 0 rgba(125,228,173,.30)' }}>
+      <span className="mb-3 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-black uppercase tracking-widest"
+        style={{ borderColor: 'rgba(125,228,173,.45)', background: 'rgba(2,20,14,.6)', color: '#eafff3' }}>
+        <span className="grid h-5 w-5 place-items-center rounded-md text-[#06231a]" style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)' }}>
+          <Zap className="h-3 w-3" strokeWidth={2.6} />
+        </span>
+        {T.quick_actions_title}
+      </span>
+      <div className="flex flex-col gap-2.5">
+        {items.map((item) => (
+          <div key={item.kind + item.value} className="flex flex-col gap-2.5">
+            <div className="flex items-center gap-3 rounded-[22px] border px-4 py-3" style={glassStyle}>
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[#06231a]" style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)' }}>
+                {kindIcon(item.kind, 'h-5 w-5')}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-black" dir="auto">{item.value}</span>
+                <span className="block text-[11px] font-semibold opacity-70">
+                  {item.kind === 'phone' ? T.qa_call : item.kind === 'email' ? T.qa_email : item.kind === 'link' ? T.qa_open : T.qa_directions}
+                </span>
+              </span>
+              <MoreVertical className="h-5 w-5 shrink-0 opacity-60" strokeWidth={2} />
+            </div>
+            {item.kind === 'phone' && <Row bright testid="button-qa-call" href={'tel:' + item.value.replace(/[\s().-]/g, '')}
+              icon={<Phone className="h-6 w-6" strokeWidth={2} />} label={T.qa_call} sub={item.value} />}
+            {item.kind === 'email' && <Row bright testid="button-qa-email" href={'mailto:' + item.value}
+              icon={<Mail className="h-6 w-6" strokeWidth={2} />} label={T.qa_email} sub={item.value} />}
+            {item.kind === 'link' && <Row bright testid="button-qa-open" href={item.value}
+              icon={<ArrowUpRight className="h-6 w-6" strokeWidth={2.2} />} label={T.qa_open} sub={item.value.replace(/^https?:\/\//, '')} />}
+            {item.kind === 'address' && <Row bright testid="button-qa-directions" href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(item.value)}
+              icon={<Navigation className="h-6 w-6" strokeWidth={2} />} label={T.qa_directions} sub={item.value} />}
+            <Row testid="button-qa-copy" onClick={() => void copy(item.value)}
+              icon={copiedValue === item.value ? <Check className="h-6 w-6" style={{ color: '#7de4ad' }} strokeWidth={2.4} /> : <Copy className="h-6 w-6" style={{ color: '#7de4ad' }} strokeWidth={1.9} />}
+              label={copiedValue === item.value ? T.qa_copied : T.qa_copy} sub={item.value} />
+          </div>
+        ))}
       </div>
     </div>
   );
