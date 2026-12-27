@@ -3316,7 +3316,7 @@ function DeckView({ deck, language }: { deck: LumenFlashcardDeck; language: Lume
   );
 }
 
-// ---- Your Level: Simplify / Normal / Deepen segmented control under answers ----
+// ---- Your Level: poster-style panel (current level, wave card, segmented, slider, chips) ----
 const LEVEL_KEY = 'lumenx_level_v1';
 function savedLevel(): LumenLevel {
   try { const v = localStorage.getItem(LEVEL_KEY); return v === 'simplify' || v === 'deepen' ? v : 'normal'; } catch { return 'normal'; }
@@ -3324,12 +3324,13 @@ function savedLevel(): LumenLevel {
 function LevelSection({ source, language }: { source: string; language: LumenLanguage }) {
   const T = uiText(language);
   const [level, setLevel] = useState<LumenLevel>(() => savedLevel());
+  const [pending, setPending] = useState<LumenLevel>(() => savedLevel());
   const [rewritten, setRewritten] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (!source || source.trim().length < 40) return null;
   const choose = async (next: LumenLevel) => {
-    setLevel(next); setError('');
+    setLevel(next); setPending(next); setError('');
     try { localStorage.setItem(LEVEL_KEY, next); } catch { /* private mode */ }
     if (next === 'normal') { setRewritten(''); return; }
     setBusy(true);
@@ -3337,28 +3338,61 @@ function LevelSection({ source, language }: { source: string; language: LumenLan
     catch (e) { setError(e instanceof Error ? e.message : ''); setRewritten(''); }
     finally { setBusy(false); }
   };
-  const options: { key: LumenLevel; label: string }[] = [
-    { key: 'simplify', label: T.level_simplify },
-    { key: 'normal', label: T.level_normal },
-    { key: 'deepen', label: T.level_deepen },
+  const options: { key: LumenLevel; label: string; desc: string; focus: string; calm: string; depth: string }[] = [
+    { key: 'simplify', label: T.level_simplify, desc: T.level_desc_simplify, focus: '64%', calm: T.level_val_high, depth: T.level_val_light },
+    { key: 'normal', label: T.level_normal, desc: T.level_desc_normal, focus: '82%', calm: T.level_val_high, depth: T.level_val_balanced },
+    { key: 'deepen', label: T.level_deepen, desc: T.level_desc_deepen, focus: '96%', calm: T.level_val_balanced, depth: T.level_val_deep },
   ];
+  const cur = options.find((o) => o.key === pending) ?? options[1];
+  const idx = options.findIndex((o) => o.key === pending);
   return (
     <div className="mt-4" data-testid="container-level-section">
-      <p className="mb-2 text-xs font-black text-foreground">{T.level_title}</p>
-      <div className="flex rounded-full border p-1" style={{ borderColor: 'rgba(125,228,173,.35)', background: 'rgba(46,178,126,.07)' }} role="group" aria-label={T.level_title}>
-        {options.map((o) => {
-          const active = level === o.key;
-          return (
-            <button key={o.key} type="button" disabled={busy} onClick={() => void choose(o.key)} data-testid={`button-level-${o.key}`}
-              aria-pressed={active}
-              className="flex h-10 flex-1 items-center justify-center rounded-full text-sm font-bold transition-all active:scale-[.98] disabled:opacity-60"
-              style={active
-                ? { background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', color: '#06231a', boxShadow: '0 4px 18px rgba(46,178,126,.5)' }
-                : { color: '#7de4ad' }}>
-              {busy && active ? T.level_rewriting : o.label}
-            </button>
-          );
-        })}
+      <div className="relative overflow-hidden rounded-[26px] p-5" style={{ ...emeraldGlass, background: 'linear-gradient(160deg, rgba(4,32,24,.96), rgba(6,48,36,.92) 55%, rgba(10,70,50,.88))' }}>
+        <svg aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-16 h-44 w-full opacity-70" viewBox="0 0 400 180" preserveAspectRatio="none">
+          {[0,1,2,3,4,5].map((i) => (
+            <path key={i} d={`M0 ${70+i*14} C 90 ${20+i*10}, 170 ${130-i*6}, 260 ${70+i*8} S 370 ${40+i*10}, 400 ${80+i*8}`} fill="none" stroke={i===2?'#7de4ad':'rgba(125,228,173,.35)'} strokeWidth={i===2?2:1} />
+          ))}
+          <circle cx="300" cy="62" r="34" fill="rgba(125,228,173,.20)" />
+        </svg>
+        <div className="relative">
+          <p className="text-[11px] font-black uppercase tracking-[.22em]" style={{ color: '#7de4ad' }}>{T.level_current}</p>
+          <h3 className="mt-1 text-4xl font-black text-white">{cur.label}<span style={{ color: '#7de4ad' }}>.</span></h3>
+          <p className="mt-1 max-w-[240px] text-sm leading-5 text-white/75">{cur.desc}</p>
+          <div className="mt-24 flex rounded-full border p-1" style={{ borderColor: 'rgba(125,228,173,.4)', background: 'rgba(2,20,14,.65)' }} role="group" aria-label={T.level_title}>
+            {options.map((o) => {
+              const active = pending === o.key;
+              return (
+                <button key={o.key} type="button" disabled={busy} onClick={() => setPending(o.key)} data-testid={`button-level-${o.key}`} aria-pressed={active}
+                  className="flex h-11 flex-1 items-center justify-center rounded-full text-sm font-bold transition-all active:scale-[.98] disabled:opacity-60"
+                  style={active ? { background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', color: '#06231a', boxShadow: '0 4px 18px rgba(46,178,126,.55)' } : { color: '#d7f5e6' }}>
+                  {o.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-4 flex items-center gap-3 text-[11px] font-black uppercase tracking-widest text-white/60">
+            <span>{T.level_less}</span>
+            <input type="range" min={0} max={2} step={1} value={idx} disabled={busy} aria-label={T.level_title}
+              onChange={(e) => setPending(options[Number(e.target.value)].key)}
+              className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full"
+              style={{ background: `linear-gradient(90deg,#7de4ad ${(idx/2)*100}%, rgba(125,228,173,.25) ${(idx/2)*100}%)`, accentColor: '#7de4ad' }} />
+            <span>{T.level_more}</span>
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            {[{k:T.level_focus,v:cur.focus},{k:T.level_calm,v:cur.calm},{k:T.level_depth,v:cur.depth}].map((c) => (
+              <div key={c.k} className="rounded-2xl border px-3 py-2.5 text-center" style={{ borderColor: 'rgba(125,228,173,.30)', background: 'rgba(46,178,126,.10)' }}>
+                <p className="text-[11px] font-bold text-white/65">{c.k}</p>
+                <p className="text-sm font-black text-white">{c.v}</p>
+              </div>
+            ))}
+          </div>
+          <button type="button" disabled={busy} onClick={() => void choose(pending)} data-testid="button-level-continue"
+            className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full text-base font-black transition-all active:scale-[.99] disabled:opacity-60"
+            style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', color: '#06231a', boxShadow: '0 6px 22px rgba(46,178,126,.5)' }}>
+            {busy ? T.level_rewriting : T.level_continue} <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+          </button>
+          <p className="mt-2 text-center text-[11px] text-white/50">{T.level_title} · {level === pending ? cur.label : options.find((o)=>o.key===level)?.label}</p>
+        </div>
       </div>
       {error && <p className="mt-2 text-sm text-destructive" role="alert">{error}</p>}
       {rewritten && (
