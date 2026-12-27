@@ -2101,6 +2101,7 @@ function Home() {
                       <button type="button" onClick={removeImage} data-testid="button-remove-image" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Remove attached image">
                         <Trash2 className="h-4 w-4" strokeWidth={1.7} />
                       </button>
+                      <PrivacyBlurButton src={imageData} onApply={setImageData} language={language} />
                     </div>
                   )}
                   <div className="mt-4 flex items-center justify-between gap-2 border-t border-border/70 pt-3">
@@ -2268,6 +2269,7 @@ function Home() {
                     onFileChange={handleDoorFileChange}
                     onQuestionChange={setDoorQuestion}
                     onAnalyze={() => void sendDoorImage()}
+                    onBlurredImage={setDoorImageData}
                     language={language}
                   />
                 </div>
@@ -2286,6 +2288,7 @@ function Home() {
                     onTextChange={setShieldText}
                     onFileChange={handleShieldFileChange}
                     onAnalyze={() => void sendShield()}
+                    onBlurredImage={setShieldImageData}
                     language={language}
                   />
                 </div>
@@ -2320,6 +2323,7 @@ function Home() {
                           onProblemChange={setStudyProblem}
                           onFileChange={handleStudyFileChange}
                           onAnalyze={() => void sendStudy()}
+                          onBlurredImage={setStudyImageData}
                           language={language}
                         />
                       </div>
@@ -3287,6 +3291,106 @@ function FlashcardsDue({ language }: { language: LumenLanguage }) {
   );
 }
 
+
+// ---- Your Privacy Blur: on-device finger blur before upload ----
+function PrivacyBlurButton({ src, onApply, language }: { src: string; onApply: (data: string) => void; language: LumenLanguage }) {
+  const T = uiText(language);
+  const [open, setOpen] = useState(false);
+  const [brush, setBrush] = useState(64);
+  const [canUndo, setCanUndo] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const drawingRef = useRef(false);
+  const undoRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    undoRef.current = [];
+    setCanUndo(false);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
+      canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    img.src = src;
+  }, [open, src]);
+
+  const stamp = (clientX: number, clientY: number) => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((clientY - rect.top) / rect.height) * canvas.height;
+    const r = (brush / rect.width) * canvas.width;
+    const size = Math.max(4, Math.round(r * 0.12));
+    const tmp = document.createElement('canvas');
+    tmp.width = size; tmp.height = size;
+    const tctx = tmp.getContext('2d');
+    if (!tctx) return;
+    tctx.drawImage(canvas, x - r, y - r, r * 2, r * 2, 0, 0, size, size);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(tmp, 0, 0, size, size, x - r, y - r, r * 2, r * 2);
+    ctx.restore();
+  };
+
+  const undo = () => {
+    const prev = undoRef.current.pop();
+    setCanUndo(undoRef.current.length > 0);
+    const canvas = canvasRef.current;
+    if (!prev || !canvas) return;
+    const img = new Image();
+    img.onload = () => canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+    img.src = prev;
+  };
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} data-testid="button-privacy-blur" className="mt-2 flex items-center gap-2 rounded-lg border border-[#2eb27e]/50 bg-[#2eb27e]/10 px-3 py-2 text-xs font-semibold text-foreground shadow-[0_0_18px_rgba(46,178,126,.25)] transition-colors hover:bg-[#2eb27e]/20">
+        <Eye className="h-4 w-4 text-[#7de4ad]" strokeWidth={1.8} />
+        {T.pb_open}
+      </button>
+      {open && (
+        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-label={T.pb_title}>
+          <div className="w-full max-w-lg rounded-[20px] border border-[#2eb27e]/40 bg-[#07130d]/95 p-4 shadow-[0_0_50px_rgba(46,178,126,.35)]" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'}>
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-sm font-bold text-foreground">{T.pb_title}</h3>
+              <button type="button" onClick={() => setOpen(false)} className="rounded-lg bg-[#2eb27e] px-4 py-2 text-xs font-bold text-black shadow-[0_0_20px_rgba(125,228,173,.5)]" data-testid="button-blur-cancel-top">{T.pb_cancel}</button>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">{T.pb_hint}</p>
+            <canvas
+              ref={canvasRef}
+              data-testid="canvas-privacy-blur"
+              className="mt-3 max-h-[52vh] w-full touch-none select-none rounded-xl border border-[#2eb27e]/30 object-contain"
+              onPointerDown={(e) => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture(e.pointerId); const c = canvasRef.current; if (c) { undoRef.current.push(c.toDataURL('image/jpeg', 0.9)); if (undoRef.current.length > 20) undoRef.current.shift(); setCanUndo(true); } drawingRef.current = true; stamp(e.clientX, e.clientY); }}
+              onPointerMove={(e) => { if (drawingRef.current) { e.preventDefault(); stamp(e.clientX, e.clientY); } }}
+              onPointerUp={() => { drawingRef.current = false; }}
+              onPointerCancel={() => { drawingRef.current = false; }}
+            />
+            <div className="mt-3 flex items-center gap-3">
+              <span className="text-xs font-semibold text-foreground">{T.pb_brush}</span>
+              <input type="range" min={24} max={160} value={brush} onChange={(e) => setBrush(Number(e.target.value))} className="flex-1 accent-[#2eb27e]" data-testid="input-blur-brush" />
+              <button type="button" onClick={undo} disabled={!canUndo} className="flex items-center gap-1.5 rounded-lg border border-[#2eb27e]/40 px-3 py-2 text-xs font-semibold text-foreground disabled:opacity-40" data-testid="button-blur-undo">
+                <RotateCcw className="h-3.5 w-3.5 text-[#7de4ad]" />{T.pb_undo}
+              </button>
+            </div>
+            <button type="button" data-testid="button-blur-done" onClick={() => { const c = canvasRef.current; if (c) onApply(c.toDataURL('image/jpeg', 0.92)); setOpen(false); }} className="mt-4 h-11 w-full rounded-xl bg-gradient-to-r from-[#2eb27e] to-[#7de4ad] text-sm font-bold text-black shadow-[0_0_26px_rgba(46,178,126,.55)]">
+              {T.pb_done}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function StudyDoor({
   problem,
   imageData,
@@ -3299,6 +3403,7 @@ function StudyDoor({
   onProblemChange,
   onFileChange,
   onAnalyze,
+  onBlurredImage,
   language,
 }: {
   problem: string;
@@ -3312,6 +3417,7 @@ function StudyDoor({
   onProblemChange: (value: string) => void;
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onAnalyze: () => void;
+  onBlurredImage?: (data: string) => void;
   language: LumenLanguage;
 }) {
   const T = uiText(language);
@@ -3348,9 +3454,10 @@ function StudyDoor({
         {isProcessing ? 'Preparing...' : imageName ? imageName : T.study_attach}
       </button>
 
-      {imageData && (
+      {imageData && (<>
         <img src={imageData} alt="The problem you shared" className="mt-4 max-h-64 w-full rounded-xl border border-border/70 object-contain" data-testid="img-study-preview" />
-      )}
+        {onBlurredImage && <PrivacyBlurButton src={imageData} onApply={onBlurredImage} language={language} />}
+      </>)}
 
       <button type="button" onClick={onAnalyze} disabled={(!problem.trim() && !imageData) || isSolving || isProcessing} data-testid="button-study-analyze" className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-xs font-bold uppercase tracking-[.04em] text-primary-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">
         {isSolving ? (
@@ -3727,6 +3834,7 @@ function TranslatorDoor({ language }: { language: LumenLanguage }) {
       {imageData && (
         <div className="relative mt-3">
           <img src={imageData} alt="The photo to translate" className="max-h-48 w-full rounded-lg border border-border/60 object-contain" />
+          <PrivacyBlurButton src={imageData} onApply={setImageData} language={language} />
           <button type="button" onClick={() => setImageData('')} aria-label="Remove the photo" className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:text-foreground">
             <X className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
@@ -4588,6 +4696,7 @@ function ShieldDoor({
   onTextChange,
   onFileChange,
   onAnalyze,
+  onBlurredImage,
   language,
 }: {
   text: string;
@@ -4600,6 +4709,7 @@ function ShieldDoor({
   onTextChange: (value: string) => void;
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onAnalyze: () => void;
+  onBlurredImage?: (data: string) => void;
   language: LumenLanguage;
 }) {
   const T = uiText(language);
@@ -4634,9 +4744,10 @@ function ShieldDoor({
         {isProcessing ? 'Preparing...' : imageName ? imageName : T.shield_attach}
       </button>
 
-      {imageData && (
+      {imageData && (<>
         <img src={imageData} alt="The screenshot you shared" className="mt-4 max-h-64 w-full rounded-xl border border-border/70 object-contain" data-testid="img-shield-preview" />
-      )}
+        {onBlurredImage && <PrivacyBlurButton src={imageData} onApply={onBlurredImage} language={language} />}
+      </>)}
 
       <button type="button" onClick={onAnalyze} disabled={(!text.trim() && !imageData) || isReading || isProcessing} data-testid="button-shield-analyze" className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-xs font-bold uppercase tracking-[.04em] text-primary-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 active:translate-y-0 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">
         {isReading ? (
@@ -4723,6 +4834,7 @@ function ShieldDoor({
   onFileChange,
   onQuestionChange,
   onAnalyze,
+  onBlurredImage,
   language,
 }: {
   imageData: string | null;
@@ -4735,6 +4847,7 @@ function ShieldDoor({
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onQuestionChange: (value: string) => void;
   onAnalyze: () => void;
+  onBlurredImage?: (data: string) => void;
   language: LumenLanguage;
 }) {
   const T = uiText(language);
@@ -4759,9 +4872,10 @@ function ShieldDoor({
         {isProcessing ? 'Preparing...' : imageName ? imageName : T.image_choose}
       </button>
 
-      {imageData && (
+      {imageData && (<>
         <img src={imageData} alt="The image you shared" className="mt-4 max-h-64 w-full rounded-xl border border-border/70 object-contain" data-testid="img-door-preview" />
-      )}
+        {onBlurredImage && <PrivacyBlurButton src={imageData} onApply={onBlurredImage} language={language} />}
+      </>)}
 
       <input
         type="text"
@@ -5960,6 +6074,7 @@ function GeneralChat({
           <img src={pendingImage.data} alt="The photo you attached" className="h-10 w-10 shrink-0 rounded-md border border-border/60 object-cover" />
           <span className="min-w-0 flex-1 truncate font-semibold">{pendingImage.name}</span>
           <span className="shrink-0 text-xs text-muted-foreground">Ready — press send</span>
+          <PrivacyBlurButton src={pendingImage.data} onApply={(data) => setPendingImage((cur) => (cur ? { ...cur, data } : cur))} language={language} />
           <button type="button" onClick={() => setPendingImage(null)} aria-label="Remove the attached photo" className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:text-foreground">
             <X className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
