@@ -59,6 +59,9 @@ import {
     ScrollText,
   Globe,
   LogOut,
+  Mail,
+  Navigation,
+  Zap,
 } from 'lucide-react';
 
 const BRAND_PATHS: Record<string, string> = {
@@ -2801,6 +2804,7 @@ function AnalysisResult({
           </div>
         </article>
       )}
+      <QuickActions language={language} text={[analysis.summary, ...analysis.whatItMeans, analysis.nextStep, analysis.reply].join('\n')} />
     </div>
   );
 }
@@ -2972,6 +2976,94 @@ const SUPPORT_INTRO: Partial<Record<LumenLanguage, string>> = {
   vi: 'Một không gian yên tĩnh để nói về những điều trong lòng bạn. Tôi là người bạn đồng hành hỗ trợ trong ứng dụng này: tôi lắng nghe, giúp bạn sắp xếp suy nghĩ, tách sự thật khỏi nỗi sợ và tìm lại sự cân bằng. Tôi không phải bác sĩ hay nhà trị liệu — tôi không chẩn đoán hay điều trị. Nếu điều bạn đang mang cảm thấy nặng nề hoặc kéo dài, một chuyên gia thật sự là cánh cửa đúng.',
   dz: 'بلاصة هادئة باش تحكي على اللي في قلبك. أنا مساعد دعم داخل هاذ التطبيق: نسمعك، ونعاونك ترتب أفكارك وتفرق بين الحقائق والمخاوف، وترجع لتوازنك. أنا ماشي طبيب وماشي معالج، ما نشخص ما نعالج — وإذا كان اللي راك هازو ثقيل ولا طول، المختص الحقيقي هو الباب الصحيح.',
 };
+
+
+// ---- Your Quick Actions: call / email / copy / open / directions, on-device ----
+interface QuickItem { kind: 'phone' | 'email' | 'link' | 'address'; value: string; }
+function detectQuickItems(text: string): QuickItem[] {
+  if (!text) return [];
+  const items: QuickItem[] = [];
+  const seen = new Set<string>();
+  const push = (kind: QuickItem['kind'], value: string) => {
+    const v = value.trim().replace(/[.,;:)\]]+$/, '');
+    const key = kind + ':' + v.toLowerCase();
+    if (v && !seen.has(key) && items.filter((i) => i.kind === kind).length < 2) { seen.add(key); items.push({ kind, value: v }); }
+  };
+  for (const m of text.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)) push('email', m[0]);
+  for (const m of text.matchAll(/https?:\/\/[^\s<>"')\]]+/g)) push('link', m[0]);
+  for (const m of text.matchAll(/(?<![\w@.])www\.[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(\/[^\s<>"')\]]*)?/g)) push('link', 'https://' + m[0]);
+  // Phones: international, parenthesised, or grouped national numbers. Plain
+  // numbers and dates (with / or - between short groups) do not match.
+  const phoneRes = [
+    /\+\d{1,3}[\s.-]?\(?\d{2,4}\)?(?:[\s.-]\d{2,4}){2,4}/g,
+    /\(\d{3}\)\s?\d{3}[-. ]\d{4}/g,
+    /(?<![\d/])0\d(?:[\s.-]\d{2}){4}(?![\d/])/g,
+    /(?<![\d/])0\d{2,3}(?:[\s.-]\d{3}){2}(?![\d/])/g,
+    /(?<![\d/])0\d{3}(?:[\s.-]\d{2}){3}(?![\d/])/g,
+    /(?<![\d/])0\d{9}(?![\d/])/g,
+  ];
+  for (const re of phoneRes) {
+    for (const m of text.matchAll(re)) {
+      const digits = m[0].replace(/\D/g, '');
+      if (digits.length >= 8 && digits.length <= 15) push('phone', m[0]);
+    }
+  }
+  // Addresses: a labelled line, or a line with a street word and a number.
+  const streetWords = /(street|avenue|boulevard|road|rue|avenue|impasse|شارع|طريق|حي|نهج|زنقة)/i;
+  for (const rawLine of text.split('\n')) {
+    const line = rawLine.replace(/^[\s\-•*]+/, '').trim();
+    if (line.length < 8 || line.length > 140) continue;
+    const labelled = line.match(/^(?:address|adresse|العنوان)\s*[:：]\s*(.+)$/i);
+    if (labelled) { push('address', labelled[1]); continue; }
+    if (streetWords.test(line) && /\d/.test(line) && !/@|https?:/.test(line)) push('address', line);
+  }
+  return items;
+}
+function QuickActions({ text, language }: { text: string; language: LumenLanguage }) {
+  const T = uiText(language);
+  const [copiedValue, setCopiedValue] = useState<string | null>(null);
+  const items = detectQuickItems(text);
+  if (items.length === 0) return null;
+  const copy = async (value: string) => {
+    try { await navigator.clipboard.writeText(value); setCopiedValue(value); window.setTimeout(() => setCopiedValue(null), 1800); } catch { setCopiedValue(null); }
+  };
+  const btn = 'flex min-h-[64px] flex-1 basis-[calc(50%-6px)] flex-col items-center justify-center gap-1 rounded-2xl border px-3 py-2.5 text-center transition-transform active:scale-95 sm:basis-0';
+  const style = { borderColor: 'rgba(125,228,173,.45)', background: 'linear-gradient(150deg,rgba(46,178,126,.22),rgba(46,178,126,.06))', boxShadow: '0 4px 18px rgba(46,178,126,.25)', color: '#eafff3' } as const;
+  const label = 'text-xs font-bold';
+  const sub = 'max-w-full truncate text-[10px] opacity-70';
+  return (
+    <div className="mt-3" data-testid="container-quick-actions">
+      <span className="mb-2 flex items-center gap-1.5 text-xs font-bold text-foreground"><Zap className="h-3.5 w-3.5" style={{ color: '#7de4ad' }} strokeWidth={2} />{T.quick_actions_title}</span>
+      <div className="flex flex-wrap gap-2">
+        {items.map((item) => {
+          const copyBtn = (
+            <button key={'copy-' + item.value} type="button" onClick={() => void copy(item.value)} data-testid="button-qa-copy" className={btn} style={style}>
+              {copiedValue === item.value ? <Check className="h-5 w-5" style={{ color: '#7de4ad' }} strokeWidth={2.2} /> : <Copy className="h-5 w-5" style={{ color: '#7de4ad' }} strokeWidth={1.9} />}
+              <span className={label}>{copiedValue === item.value ? T.qa_copied : T.qa_copy}</span>
+              <span className={sub} dir="auto">{item.value}</span>
+            </button>
+          );
+          if (item.kind === 'phone') return [
+            <a key={'call-' + item.value} href={'tel:' + item.value.replace(/[\s().-]/g, '')} data-testid="button-qa-call" className={btn} style={style}>
+              <Phone className="h-5 w-5" style={{ color: '#7de4ad' }} strokeWidth={1.9} /><span className={label}>{T.qa_call}</span><span className={sub} dir="ltr">{item.value}</span>
+            </a>, copyBtn];
+          if (item.kind === 'email') return [
+            <a key={'mail-' + item.value} href={'mailto:' + item.value} data-testid="button-qa-email" className={btn} style={style}>
+              <Mail className="h-5 w-5" style={{ color: '#7de4ad' }} strokeWidth={1.9} /><span className={label}>{T.qa_email}</span><span className={sub} dir="ltr">{item.value}</span>
+            </a>, copyBtn];
+          if (item.kind === 'link') return [
+            <a key={'open-' + item.value} href={item.value} target="_blank" rel="noreferrer" data-testid="button-qa-open" className={btn} style={style}>
+              <ArrowUpRight className="h-5 w-5" style={{ color: '#7de4ad' }} strokeWidth={2} /><span className={label}>{T.qa_open}</span><span className={sub} dir="ltr">{item.value.replace(/^https?:\/\//, '')}</span>
+            </a>, copyBtn];
+          return [
+            <a key={'dir-' + item.value} href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(item.value)} target="_blank" rel="noreferrer" data-testid="button-qa-directions" className={btn} style={style}>
+              <Navigation className="h-5 w-5" style={{ color: '#7de4ad' }} strokeWidth={1.9} /><span className={label}>{T.qa_directions}</span><span className={sub} dir="auto">{item.value}</span>
+            </a>, copyBtn];
+        })}
+      </div>
+    </div>
+  );
+}
 
 // ---- Your Flashcards: flip cards, 3-question quiz, 1/3/7-day review ----
 // Emerald glass to match the approved preview: body #2eb27e, glint #7de4ad.
@@ -3273,6 +3365,7 @@ function StudyDoor({
               <p className="mt-1.5 text-sm leading-6 text-muted-foreground" dir="auto">{result.watchOut}</p>
             </div>
           )}
+          <QuickActions language={language} text={[result.subject, result.finalAnswer, ...(result.givens ?? [])].join('\n')} />
           <FlashcardsSection language={language} source={[result.subject, ...result.steps.map((step) => `${step.title}: ${step.work}`), result.finalAnswer].join('\n')} />
         </div>
         );
@@ -4070,6 +4163,7 @@ function ResearchDoor({
               </ul>
             </div>
           )}
+          <QuickActions language={language} text={result.answer} />
           <FlashcardsSection language={language} source={result.answer} />
         </div>
       )}
@@ -5728,6 +5822,7 @@ function GeneralChat({
                 </span>
               )}
               <span className="whitespace-pre-wrap" dir="auto">{message.displayText ?? message.text}</span>
+              {message.role === 'assistant' && <QuickActions language={language} text={message.text} />}
               {message.role === 'user' && !message.audioUrl && (
                 <span className="mt-2 flex">
                   <button type="button" onClick={() => onEditMessage(index)} data-testid={`button-talk-edit-${index}`} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-[10px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
