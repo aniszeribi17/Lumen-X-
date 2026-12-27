@@ -178,6 +178,124 @@ function normalizeEarRead(raw) {
   };
 }
 
+
+// ---- AcoustID (free): Chromaprint fingerprint + lookup, AudD as fallback ----
+let chromaprintPromise = null;
+function loadChromaprint() {
+  if (!chromaprintPromise) {
+    chromaprintPromise = (async () => {
+      const bg = await import('rusty-chromaprint-wasm/dist/rusty_chromaprint_wasm_bg.js');
+      const { createRequire } = await import('node:module');
+      const require = createRequire(import.meta.url);
+      const wasmPath = require.resolve('rusty-chromaprint-wasm/dist/rusty_chromaprint_wasm_bg.wasm');
+      const { instance } = await WebAssembly.instantiate(fs.readFileSync(wasmPath), {
+        './rusty_chromaprint_wasm_bg.js': bg,
+      });
+      bg.__wbg_set_wasm(instance.exports);
+      instance.exports.__wbindgen_start?.();
+      return bg;
+    })();
+  }
+  return chromaprintPromise;
+}
+
+function pcmToInt16(channelData, sampleRate) {
+  const channels = Math.min(channelData.length, 2);
+  const frames = Math.min(channelData[0].length, sampleRate * 120);
+  const out = new Int16Array(frames * channels);
+  for (let i = 0; i < frames; i++) {
+    for (let c = 0; c < channels; c++) {
+      out[i * channels + c] = Math.max(-32768, Math.min(32767, Math.round(channelData[c][i] * 32767)));
+    }
+  }
+  return { samples: out, channels, sampleRate, duration: Math.round(frames / sampleRate) };
+}
+
+async function decodeMp3(buffer) {
+  const { MPEGDecoder } = await import('mpg123-decoder');
+  const decoder = new MPEGDecoder();
+  await decoder.ready;
+  try {
+    const { channelData, sampleRate } = decoder.decode(new Uint8Array(buffer));
+    if (!channelData?.[0]?.length) return null;
+    return pcmToInt16(channelData, sampleRate);
+  } finally {
+    decoder.free?.();
+  }
+}
+
+function decodeWav(buffer) {
+  if (buffer.length < 44 || buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WAVE') return null;
+  let fmt = null; let data = null;
+  for (let off = 12; off + 8 <= buffer.length;) {
+    const id = buffer.toString('ascii', off, off + 4);
+    const size = buffer.readUInt32LE(off + 4);
+    const start = off + 8;
+    if (id === 'fmt ') fmt = { format: buffer.readUInt16LE(start), channels: buffer.readUInt16LE(start + 2), sampleRate: buffer.readUInt32LE(start + 4), bits: buffer.readUInt16LE(start + 14) };
+    if (id === 'data') data = buffer.subarray(start, Math.min(start + size, buffer.length));
+    off = start + size + (size % 2);
+  }
+  if (!fmt || !data || !fmt.channels || !fmt.sampleRate) return null;
+  const bytesPerSample = fmt.bits / 8;
+  const frames = Math.floor(data.length / (bytesPerSample * fmt.channels));
+  const channelData = Array.from({ length: fmt.channels }, () => new Float32Array(frames));
+  for (let i = 0; i < frames; i++) {
+    for (let c = 0; c < fmt.channels; c++) {
+      const p = (i * fmt.channels + c) * bytesPerSample;
+      let v = 0;
+      if (fmt.format === 3 && fmt.bits === 32) v = data.readFloatLE(p);
+      else if (fmt.bits === 16) v = data.readInt16LE(p) / 32768;
+      else if (fmt.bits === 8) v = (data[p] - 128) / 128;
+      else if (fmt.bits === 24) v = data.readIntLE(p, 3) / 8388608;
+      else if (fmt.bits === 32) v = data.readInt32LE(p) / 2147483648;
+      else return null;
+      channelData[c][i] = v;
+    }
+  }
+  return pcmToInt16(channelData, fmt.sampleRate);
+}
+
+async function identifySongWithAcoustId(buffer, mimeType) {
+  const key = process.env.ACOUSTID_API_KEY;
+  if (!key) return { enabled: false, song: null };
+  try {
+    let pcm = null;
+    if (mimeType === 'audio/mpeg') pcm = await decodeMp3(buffer);
+    else if (mimeType === 'audio/wav') pcm = decodeWav(buffer);
+    if (!pcm || pcm.duration < 5) return { enabled: true, song: null };
+    const bg = await loadChromaprint();
+    const fp = bg.fingerprintFromSamples(pcm.sampleRate, pcm.channels, pcm.samples);
+    const params = new URLSearchParams({ client: key, meta: 'recordings+releasegroups+compress', duration: String(pcm.duration), fingerprint: fp.compressed });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20_000);
+    let response;
+    try {
+      response = await fetch(`https://api.acoustid.org/v2/lookup?${params}`, { signal: controller.signal });
+    } finally { clearTimeout(timeout); }
+    const body = await response.json().catch(() => null);
+    const result = body?.status === 'ok' ? body.results?.find((r) => r.recordings?.length) : null;
+    const rec = result?.recordings?.[0];
+    if (!rec?.title) return { enabled: true, song: null };
+    const artist = (rec.artists ?? []).map((a) => a.name).filter(Boolean).join(', ');
+    const group = rec.releasegroups?.[0];
+    return { enabled: true, song: {
+      title: String(rec.title ?? ''), artist, album: String(group?.title ?? ''),
+      releaseDate: group?.firstreleasedate ? String(group.firstreleasedate) : '',
+      label: '', link: rec.id ? `https://musicbrainz.org/recording/${rec.id}` : '', timecode: '',
+    } };
+  } catch (error) {
+    console.warn('AcoustID identification failed:', error);
+    return { enabled: true, song: null };
+  }
+}
+
+async function identifySong(buffer, mimeType) {
+  const acoust = await identifySongWithAcoustId(buffer, mimeType);
+  if (acoust.song) return acoust;
+  const audd = await identifySongWithAudD(buffer, mimeType);
+  return { enabled: acoust.enabled || audd.enabled, song: audd.song };
+}
+
 async function identifySongWithAudD(buffer, mimeType) {
   const token = process.env.AUDD_API_TOKEN;
   if (!token) return { enabled: false, song: null };
@@ -2665,7 +2783,7 @@ app.post('/api/lumen/ear', async (req, res) => {
   })();
 
   const [auddResult, geminiResult] = await Promise.allSettled([
-    identifySongWithAudD(buffer, parsed.mimeType),
+    identifySong(buffer, parsed.mimeType),
     geminiPromise,
   ]);
 
@@ -2678,7 +2796,7 @@ app.post('/api/lumen/ear', async (req, res) => {
   const audd =
     auddResult.status === 'fulfilled'
       ? auddResult.value
-      : { enabled: Boolean(process.env.AUDD_API_TOKEN), song: null };
+      : { enabled: Boolean(process.env.ACOUSTID_API_KEY || process.env.AUDD_API_TOKEN), song: null };
 
   return res.json({ musicIdEnabled: audd.enabled, song: audd.song, analysis });
 });
