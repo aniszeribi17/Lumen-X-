@@ -11,6 +11,7 @@ import {
     ChevronLeft,
   ChevronRight,
   Layers,
+  Bookmark,
   CircleHelp,
   Clock3,
   Repeat,
@@ -3120,95 +3121,169 @@ const emeraldGlass: React.CSSProperties = {
 };
 function DeckView({ deck, language }: { deck: LumenFlashcardDeck; language: LumenLanguage }) {
   const T = uiText(language);
+  const [tab, setTab] = useState<'cards' | 'quiz' | 'review'>('cards');
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const [known, setKnown] = useState<Record<number, boolean>>({});
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [savedDays, setSavedDays] = useState<number | null>(null);
   const card = deck.flashcards[Math.min(index, deck.flashcards.length - 1)];
   const answered = Object.keys(answers).length;
   const score = deck.quiz.reduce((sum, q, i) => sum + (answers[i] === q.correctIndex ? 1 : 0), 0);
+  const knownCount = Object.values(known).filter(Boolean).length;
+  const dueToday = loadSavedDecks().filter((d) => d.dueAt <= Date.now()).length;
   const move = (next: number) => { setIndex(Math.max(0, Math.min(deck.flashcards.length - 1, next))); setFlipped(false); };
+  const mark = (isKnown: boolean) => { setKnown((k) => ({ ...k, [index]: isKnown })); if (index < deck.flashcards.length - 1) move(index + 1); else setFlipped(false); };
+  const tabs = [
+    { key: 'cards' as const, label: T.flashcards_tab, icon: Layers },
+    { key: 'quiz' as const, label: T.flashcards_quiz, icon: CircleHelp },
+    { key: 'review' as const, label: T.flashcards_review, icon: Clock3 },
+  ];
   return (
-    <div className="space-y-4" data-testid="container-flashcards-deck">
-      {deck.title && <p className="text-sm font-bold text-foreground" dir="auto">{deck.title}</p>}
-      <div className="rounded-2xl p-4" style={emeraldGlass}>
-        <div className="mb-3 flex items-center justify-between">
-          <span className="flex items-center gap-2 text-sm font-bold text-foreground"><Layers className="h-4 w-4" style={{ color: '#7de4ad' }} strokeWidth={1.9} />{T.flashcard_card}</span>
-          <span className="text-xs font-semibold" style={{ color: '#7de4ad' }}>{index + 1} / {deck.flashcards.length}</span>
+    <div className="overflow-hidden rounded-[28px] p-4" data-testid="container-flashcards-deck"
+      style={{ background: 'linear-gradient(165deg, rgba(46,178,126,.20), rgba(3,26,18,.92) 45%, rgba(46,178,126,.10))', border: '1px solid rgba(125,228,173,.42)', boxShadow: '0 0 34px rgba(46,178,126,.28), inset 0 1px 0 rgba(125,228,173,.30)' }}>
+      <div className="mb-3 flex items-center gap-3">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[#06231a]" style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', boxShadow: '0 4px 18px rgba(46,178,126,.5)' }}>
+          <Layers className="h-5 w-5" strokeWidth={2.2} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-base font-black text-foreground">{T.flashcards_title}</p>
+          {deck.title && <p className="truncate text-xs font-semibold" style={{ color: '#7de4ad' }} dir="auto">{deck.title}</p>}
         </div>
-        <div className="mb-3 h-1.5 overflow-hidden rounded-full" style={{ background: 'rgba(125,228,173,.18)' }}>
-          <div className="h-full rounded-full transition-all duration-500" style={{ width: `${((index + 1) / deck.flashcards.length) * 100}%`, background: 'linear-gradient(90deg,#2eb27e,#7de4ad)' }} />
-        </div>
-        <div style={{ perspective: '1000px' }}>
-          <div className="relative min-h-[170px] transition-transform duration-500" style={{ transformStyle: 'preserve-3d', transform: flipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }}>
-            <div className="absolute inset-0 flex items-center justify-center rounded-xl px-5 py-6 text-center" style={{ ...emeraldGlass, backfaceVisibility: 'hidden' }}>
-              <p className="text-base font-semibold leading-7 text-foreground" dir="auto">{card.q}</p>
-            </div>
-            <div className="absolute inset-0 flex items-center justify-center rounded-xl px-5 py-6 text-center" style={{ ...emeraldGlass, backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}>
-              <p className="text-base leading-7 text-foreground" dir="auto">{card.a}</p>
-            </div>
-          </div>
-        </div>
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <button type="button" onClick={() => move(index - 1)} disabled={index === 0} aria-label="Previous card" data-testid="button-flashcard-prev" className="grid h-10 w-10 place-items-center rounded-full border disabled:opacity-35" style={{ borderColor: 'rgba(125,228,173,.4)', color: '#7de4ad' }}><ChevronLeft className="h-5 w-5" strokeWidth={2} /></button>
-          <button type="button" onClick={() => setFlipped((f) => !f)} data-testid="button-flashcard-flip" className="flex h-11 items-center gap-2 rounded-full px-6 text-sm font-bold text-[#06231a] transition-transform active:scale-95" style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', boxShadow: '0 4px 18px rgba(46,178,126,.45)' }}>
-            <Repeat className="h-4 w-4" strokeWidth={2.2} />{T.flashcard_flip}
-          </button>
-          <button type="button" onClick={() => move(index + 1)} disabled={index >= deck.flashcards.length - 1} aria-label="Next card" data-testid="button-flashcard-next" className="grid h-10 w-10 place-items-center rounded-full border disabled:opacity-35" style={{ borderColor: 'rgba(125,228,173,.4)', color: '#7de4ad' }}><ChevronRight className="h-5 w-5" strokeWidth={2} /></button>
-        </div>
-        <div className="mt-3 flex justify-center gap-1.5">
-          {deck.flashcards.map((_, i) => (
-            <span key={i} className="h-1.5 rounded-full transition-all" style={{ width: i === index ? 18 : 6, background: i === index ? '#7de4ad' : 'rgba(125,228,173,.3)' }} />
-          ))}
-        </div>
+        <span className="shrink-0 rounded-full px-3 py-1.5 text-[11px] font-black text-[#06231a]" style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)' }}>
+          {dueToday} {T.flashcards_due_today}
+        </span>
       </div>
 
-      {deck.quiz.length > 0 && (
+      <div className="mb-4 flex rounded-full border p-1" style={{ borderColor: 'rgba(125,228,173,.35)', background: 'rgba(2,20,14,.55)' }} role="tablist" aria-label={T.flashcards_title}>
+        {tabs.map(({ key, label, icon: Icon }) => {
+          const active = tab === key;
+          return (
+            <button key={key} type="button" role="tab" aria-selected={active} onClick={() => setTab(key)} data-testid={`button-flashcards-tab-${key}`}
+              className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition-all active:scale-[.98]"
+              style={active ? { background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', color: '#06231a', boxShadow: '0 4px 18px rgba(46,178,126,.5)' } : { color: '#7de4ad' }}>
+              <Icon className="h-4 w-4" strokeWidth={2.1} />{label}
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === 'cards' && (
         <div>
-          <div className="mb-2.5 flex items-center justify-between">
-            <span className="flex items-center gap-2 text-sm font-bold text-foreground"><CircleHelp className="h-4 w-4" style={{ color: '#7de4ad' }} strokeWidth={1.9} />{T.flashcards_quiz}</span>
-            {answered === deck.quiz.length && <span className="text-xs font-bold" style={{ color: '#7de4ad' }}>{T.flashcards_score}: {score} / {deck.quiz.length}</span>}
+          <div className="mb-3 rounded-2xl p-3.5" style={emeraldGlass}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="min-w-0 truncate text-sm font-black text-foreground" dir="auto">{deck.title || T.flashcards_title}</p>
+              <span className="shrink-0 text-xs font-bold" style={{ color: '#7de4ad' }}>{knownCount}/{deck.flashcards.length}</span>
+            </div>
+            <p className="mt-0.5 text-xs font-semibold text-muted-foreground">{deck.flashcards.length} {T.flashcards_tab} • {dueToday} {T.flashcards_due_today}</p>
+            <div className="mt-2.5 h-2 overflow-hidden rounded-full" style={{ background: 'rgba(125,228,173,.18)' }}>
+              <div className="h-full rounded-full transition-all duration-500" style={{ width: `${deck.flashcards.length ? (knownCount / deck.flashcards.length) * 100 : 0}%`, background: 'linear-gradient(90deg,#2eb27e,#7de4ad)' }} />
+            </div>
           </div>
-          <div className="space-y-4">
-            {deck.quiz.map((q, qi) => (
-              <div key={qi}>
-                <p className="mb-2 text-sm font-semibold leading-6 text-foreground" dir="auto">{qi + 1}. {q.q}</p>
-                <div className="space-y-2">
-                  {q.options.map((option, oi) => {
-                    const chosen = answers[qi] === oi;
-                    const revealed = answers[qi] !== undefined;
-                    const correct = oi === q.correctIndex;
-                    return (
-                      <button key={oi} type="button" disabled={revealed} onClick={() => setAnswers((a) => ({ ...a, [qi]: oi }))} data-testid={`button-quiz-${qi}-${oi}`}
-                        className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left transition-all active:scale-[.99]"
-                        style={revealed && correct ? { ...emeraldGlass, border: '1px solid #7de4ad' } : revealed && chosen ? { background: 'rgba(220,60,60,.12)', border: '1px solid rgba(220,60,60,.55)' } : { background: 'rgba(46,178,126,.05)', border: '1px solid rgba(125,228,173,.22)' }}>
-                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-black text-[#06231a]" style={{ background: revealed && correct ? '#7de4ad' : 'rgba(125,228,173,.35)' }}>{'ABC'[oi]}</span>
-                        <span className="flex-1 text-sm leading-6 text-foreground" dir="auto">{option}</span>
-                        {revealed && correct && <Check className="h-5 w-5 shrink-0" style={{ color: '#7de4ad' }} strokeWidth={2.6} />}
-                        {revealed && chosen && !correct && <X className="h-5 w-5 shrink-0 text-red-400" strokeWidth={2.6} />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+
+          <div style={{ perspective: '1000px' }}>
+            <button type="button" onClick={() => setFlipped((f) => !f)} data-testid="button-flashcard-flip" aria-label={T.flashcards_tap_reveal}
+              className="relative block min-h-[230px] w-full text-left transition-transform duration-500" style={{ transformStyle: 'preserve-3d', transform: flipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }}>
+              <span className="absolute inset-0 flex flex-col rounded-[24px] px-5 py-5" style={{ ...emeraldGlass, backfaceVisibility: 'hidden', background: 'linear-gradient(155deg, rgba(46,178,126,.34), rgba(46,178,126,.10) 60%, rgba(125,228,173,.16))' }}>
+                <span className="flex items-center justify-between text-[11px] font-black tracking-widest" style={{ color: '#7de4ad' }}>
+                  <span>{T.flashcard_card.toUpperCase()}&nbsp;&nbsp;{String(index + 1).padStart(2, '0')} / {String(deck.flashcards.length).padStart(2, '0')}</span>
+                  <Bookmark className="h-4 w-4" strokeWidth={2} />
+                </span>
+                <span className="flex flex-1 items-center justify-center text-center text-xl font-bold leading-8 text-foreground" dir="auto">{card.q}</span>
+                <span className="flex items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground"><Repeat className="h-3.5 w-3.5" strokeWidth={2} />{T.flashcards_tap_reveal}</span>
+              </span>
+              <span className="absolute inset-0 flex flex-col rounded-[24px] px-5 py-5" style={{ ...emeraldGlass, backfaceVisibility: 'hidden', transform: 'rotateY(180deg)', background: 'linear-gradient(155deg, rgba(125,228,173,.30), rgba(46,178,126,.12) 60%, rgba(46,178,126,.20))' }}>
+                <span className="flex items-center justify-between text-[11px] font-black tracking-widest" style={{ color: '#7de4ad' }}>
+                  <span>{T.flashcard_card.toUpperCase()}&nbsp;&nbsp;{String(index + 1).padStart(2, '0')} / {String(deck.flashcards.length).padStart(2, '0')}</span>
+                  <Check className="h-4 w-4" strokeWidth={2.4} />
+                </span>
+                <span className="flex flex-1 items-center justify-center text-center text-lg leading-8 text-foreground" dir="auto">{card.a}</span>
+                <span className="flex items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground"><Repeat className="h-3.5 w-3.5" strokeWidth={2} />{T.flashcard_flip}</span>
+              </span>
+            </button>
+          </div>
+
+          <div className="mt-3 grid grid-cols-3 gap-2.5">
+            <button type="button" onClick={() => mark(false)} data-testid="button-flashcard-again"
+              className="flex h-12 items-center justify-center gap-1.5 rounded-2xl text-sm font-bold text-red-300 transition-all active:scale-95"
+              style={{ background: 'rgba(220,60,60,.10)', border: '1px solid rgba(220,60,60,.45)' }}>
+              <X className="h-4 w-4" strokeWidth={2.6} />{T.flashcards_again}
+            </button>
+            <button type="button" onClick={() => mark(true)} data-testid="button-flashcard-know"
+              className="flex h-12 items-center justify-center gap-1.5 rounded-2xl text-sm font-black text-[#06231a] transition-all active:scale-95"
+              style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', boxShadow: '0 4px 18px rgba(46,178,126,.5)' }}>
+              <Check className="h-4 w-4" strokeWidth={2.8} />{T.flashcards_know}
+            </button>
+            <button type="button" onClick={() => setTab('review')} data-testid="button-flashcard-review"
+              className="flex h-12 items-center justify-center gap-1.5 rounded-2xl text-sm font-bold transition-all active:scale-95"
+              style={{ ...emeraldGlass, color: '#7de4ad' }}>
+              <Clock3 className="h-4 w-4" strokeWidth={2.2} />{T.flashcards_review}
+            </button>
+          </div>
+
+          <div className="mt-3 flex items-center justify-between">
+            <button type="button" onClick={() => move(index - 1)} disabled={index === 0} aria-label="Previous card" data-testid="button-flashcard-prev" className="grid h-9 w-9 place-items-center rounded-full border disabled:opacity-35" style={{ borderColor: 'rgba(125,228,173,.4)', color: '#7de4ad' }}><ChevronLeft className="h-5 w-5" strokeWidth={2} /></button>
+            <div className="flex justify-center gap-1.5">
+              {deck.flashcards.map((_, i) => (
+                <span key={i} className="h-1.5 rounded-full transition-all" style={{ width: i === index ? 18 : 6, background: known[i] ? '#7de4ad' : i === index ? '#2eb27e' : 'rgba(125,228,173,.3)' }} />
+              ))}
+            </div>
+            <button type="button" onClick={() => move(index + 1)} disabled={index >= deck.flashcards.length - 1} aria-label="Next card" data-testid="button-flashcard-next" className="grid h-9 w-9 place-items-center rounded-full border disabled:opacity-35" style={{ borderColor: 'rgba(125,228,173,.4)', color: '#7de4ad' }}><ChevronRight className="h-5 w-5" strokeWidth={2} /></button>
           </div>
         </div>
       )}
 
-      <div>
-        <span className="mb-2.5 flex items-center gap-2 text-sm font-bold text-foreground"><Clock3 className="h-4 w-4" style={{ color: '#7de4ad' }} strokeWidth={1.9} />{T.flashcards_review}</span>
-        <div className="grid grid-cols-3 gap-2.5">
-          {[1, 3, 7].map((days) => (
-            <button key={days} type="button" onClick={() => { saveDeckForReview(deck, days); setSavedDays(days); }} data-testid={`button-review-${days}d`}
-              className="rounded-2xl py-3.5 text-lg font-black transition-all active:scale-95"
-              style={savedDays === days ? { background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', color: '#06231a', boxShadow: '0 4px 18px rgba(46,178,126,.45)' } : { ...emeraldGlass, color: '#7de4ad' }}>
-              {days}d
-            </button>
-          ))}
+      {tab === 'quiz' && (
+        deck.quiz.length > 0 ? (
+          <div>
+            <div className="mb-3 flex items-center justify-between">
+              <span className="flex items-center gap-2 text-sm font-bold text-foreground"><CircleHelp className="h-4 w-4" style={{ color: '#7de4ad' }} strokeWidth={1.9} />{T.flashcards_quiz}</span>
+              {answered === deck.quiz.length && <span className="rounded-full px-3 py-1 text-xs font-black text-[#06231a]" style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)' }}>{T.flashcards_score}: {score} / {deck.quiz.length}</span>}
+            </div>
+            <div className="space-y-4">
+              {deck.quiz.map((q, qi) => (
+                <div key={qi} className="rounded-2xl p-3.5" style={emeraldGlass}>
+                  <p className="mb-2.5 text-sm font-semibold leading-6 text-foreground" dir="auto">{qi + 1}. {q.q}</p>
+                  <div className="space-y-2">
+                    {q.options.map((option, oi) => {
+                      const chosen = answers[qi] === oi;
+                      const revealed = answers[qi] !== undefined;
+                      const correct = oi === q.correctIndex;
+                      return (
+                        <button key={oi} type="button" disabled={revealed} onClick={() => setAnswers((a) => ({ ...a, [qi]: oi }))} data-testid={`button-quiz-${qi}-${oi}`}
+                          className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left transition-all active:scale-[.99]"
+                          style={revealed && correct ? { ...emeraldGlass, border: '1px solid #7de4ad' } : revealed && chosen ? { background: 'rgba(220,60,60,.12)', border: '1px solid rgba(220,60,60,.55)' } : { background: 'rgba(46,178,126,.05)', border: '1px solid rgba(125,228,173,.22)' }}>
+                          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-black text-[#06231a]" style={{ background: revealed && correct ? '#7de4ad' : 'rgba(125,228,173,.35)' }}>{'ABC'[oi]}</span>
+                          <span className="flex-1 text-sm leading-6 text-foreground" dir="auto">{option}</span>
+                          {revealed && correct && <Check className="h-5 w-5 shrink-0" style={{ color: '#7de4ad' }} strokeWidth={2.6} />}
+                          {revealed && chosen && !correct && <X className="h-5 w-5 shrink-0 text-red-400" strokeWidth={2.6} />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : <p className="py-6 text-center text-sm font-semibold text-muted-foreground">{T.flashcards_quiz}</p>
+      )}
+
+      {tab === 'review' && (
+        <div>
+          <span className="mb-2.5 flex items-center gap-2 text-sm font-bold text-foreground"><Clock3 className="h-4 w-4" style={{ color: '#7de4ad' }} strokeWidth={1.9} />{T.flashcards_review}</span>
+          <div className="grid grid-cols-3 gap-2.5">
+            {[1, 3, 7].map((days) => (
+              <button key={days} type="button" onClick={() => { saveDeckForReview(deck, days); setSavedDays(days); }} data-testid={`button-review-${days}d`}
+                className="rounded-2xl py-3.5 text-lg font-black transition-all active:scale-95"
+                style={savedDays === days ? { background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', color: '#06231a', boxShadow: '0 4px 18px rgba(46,178,126,.45)' } : { ...emeraldGlass, color: '#7de4ad' }}>
+                {days}d
+              </button>
+            ))}
+          </div>
+          {savedDays !== null && <p className="mt-2 text-center text-xs font-semibold" style={{ color: '#7de4ad' }}>{T.flashcards_saved.replace('{d}', String(savedDays))}</p>}
+          <p className="mt-3 text-center text-xs font-semibold text-muted-foreground">{dueToday} {T.flashcards_due_today}</p>
         </div>
-        {savedDays !== null && <p className="mt-2 text-center text-xs font-semibold" style={{ color: '#7de4ad' }}>{T.flashcards_saved.replace('{d}', String(savedDays))}</p>}
-      </div>
+      )}
     </div>
   );
 }
