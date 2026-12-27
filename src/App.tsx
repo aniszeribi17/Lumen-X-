@@ -36,6 +36,10 @@ import {
     PhoneOff,
     FlaskConical,
     Pencil,
+    Paintbrush,
+    LayoutGrid,
+    Eraser,
+    ScanFace,
     RotateCcw,
     Download,
     ArrowLeftRight,
@@ -3464,6 +3468,8 @@ function PrivacyBlurButton({ src, onApply, language }: { src: string; onApply: (
   const [open, setOpen] = useState(false);
   const [brush, setBrush] = useState(64);
   const [canUndo, setCanUndo] = useState(false);
+  const [tool, setTool] = useState<'brush' | 'pixel' | 'eraser' | 'face'>('brush');
+  const originalRef = useRef<HTMLImageElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
   const undoRef = useRef<string[]>([]);
@@ -3479,6 +3485,7 @@ function PrivacyBlurButton({ src, onApply, language }: { src: string; onApply: (
       const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
       canvas.width = Math.round(img.naturalWidth * scale);
       canvas.height = Math.round(img.naturalHeight * scale);
+      originalRef.current = img;
       canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
     };
     img.src = src;
@@ -3492,7 +3499,8 @@ function PrivacyBlurButton({ src, onApply, language }: { src: string; onApply: (
     const x = ((clientX - rect.left) / rect.width) * canvas.width;
     const y = ((clientY - rect.top) / rect.height) * canvas.height;
     const r = (brush / rect.width) * canvas.width;
-    const size = Math.max(4, Math.round(r * 0.12));
+    if (tool === 'eraser' && originalRef.current) { ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(originalRef.current, 0, 0, canvas.width, canvas.height); ctx.restore(); return; }
+    const size = Math.max(4, Math.round(r * (tool === 'pixel' ? 0.06 : 0.12)));
     const tmp = document.createElement('canvas');
     tmp.width = size; tmp.height = size;
     const tctx = tmp.getContext('2d');
@@ -3517,6 +3525,15 @@ function PrivacyBlurButton({ src, onApply, language }: { src: string; onApply: (
     img.src = prev;
   };
 
+  const reset = () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !originalRef.current) return;
+    undoRef.current.push(canvas.toDataURL('image/jpeg', 0.9));
+    setCanUndo(true);
+    canvas.getContext('2d')?.drawImage(originalRef.current, 0, 0, canvas.width, canvas.height);
+  };
+  const intensity = Math.round(((brush - 24) / 136) * 100);
+
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} data-testid="button-privacy-blur" className="mt-2 flex items-center gap-2 rounded-lg border border-[#2eb27e]/50 bg-[#2eb27e]/10 px-3 py-2 text-xs font-semibold text-foreground shadow-[0_0_18px_rgba(46,178,126,.25)] transition-colors hover:bg-[#2eb27e]/20">
@@ -3524,32 +3541,45 @@ function PrivacyBlurButton({ src, onApply, language }: { src: string; onApply: (
         {T.pb_open}
       </button>
       {open && (
-        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/80 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-label={T.pb_title}>
-          <div className="w-full max-w-lg rounded-[20px] border border-[#2eb27e]/40 bg-[#07130d]/95 p-4 shadow-[0_0_50px_rgba(46,178,126,.35)]" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'}>
+        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/85 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-label={T.pb_title}>
+          <div className="w-full max-w-lg rounded-[24px] border border-[#2eb27e]/40 bg-[#04120b]/95 p-4 shadow-[0_0_60px_rgba(46,178,126,.35)]" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'}>
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-bold text-foreground">{T.pb_title}</h3>
-              <button type="button" onClick={() => setOpen(false)} className="rounded-lg bg-[#2eb27e] px-4 py-2 text-xs font-bold text-black shadow-[0_0_20px_rgba(125,228,173,.5)]" data-testid="button-blur-cancel-top">{T.pb_cancel}</button>
+              <button type="button" onClick={undo} disabled={!canUndo} className="text-sm font-semibold text-foreground disabled:opacity-40" data-testid="button-blur-undo">{T.pb_undo}</button>
+              <h3 className="flex items-center gap-1.5 text-sm font-bold text-foreground">{T.pb_title}<Eye className="h-4 w-4 text-[#7de4ad]" /></h3>
+              <button type="button" data-testid="button-blur-done" onClick={() => { const c = canvasRef.current; if (c) onApply(c.toDataURL('image/jpeg', 0.92)); setOpen(false); }} className="rounded-full bg-gradient-to-r from-[#2eb27e] to-[#7de4ad] px-4 py-1.5 text-xs font-bold text-black shadow-[0_0_20px_rgba(125,228,173,.5)]">{T.pb_done}</button>
             </div>
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">{T.pb_hint}</p>
-            <canvas
-              ref={canvasRef}
-              data-testid="canvas-privacy-blur"
-              className="mt-3 max-h-[52vh] w-full touch-none select-none rounded-xl border border-[#2eb27e]/30 object-contain"
-              onPointerDown={(e) => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture(e.pointerId); const c = canvasRef.current; if (c) { undoRef.current.push(c.toDataURL('image/jpeg', 0.9)); if (undoRef.current.length > 20) undoRef.current.shift(); setCanUndo(true); } drawingRef.current = true; stamp(e.clientX, e.clientY); }}
-              onPointerMove={(e) => { if (drawingRef.current) { e.preventDefault(); stamp(e.clientX, e.clientY); } }}
-              onPointerUp={() => { drawingRef.current = false; }}
-              onPointerCancel={() => { drawingRef.current = false; }}
-            />
-            <div className="mt-3 flex items-center gap-3">
-              <span className="text-xs font-semibold text-foreground">{T.pb_brush}</span>
+            <p className="mt-2 text-center text-xs leading-5 text-muted-foreground">{T.pb_hint}</p>
+            <div className="relative mt-3">
+              <canvas
+                ref={canvasRef}
+                data-testid="canvas-privacy-blur"
+                className="max-h-[48vh] w-full touch-none select-none rounded-xl border border-dashed border-white/40 object-contain"
+                onPointerDown={(e) => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture(e.pointerId); const c = canvasRef.current; if (c) { undoRef.current.push(c.toDataURL('image/jpeg', 0.9)); if (undoRef.current.length > 20) undoRef.current.shift(); setCanUndo(true); } drawingRef.current = true; stamp(e.clientX, e.clientY); }}
+                onPointerMove={(e) => { if (drawingRef.current) { e.preventDefault(); stamp(e.clientX, e.clientY); } }}
+                onPointerUp={() => { drawingRef.current = false; }}
+                onPointerCancel={() => { drawingRef.current = false; }}
+              />
+              {['-top-1 -left-1','-top-1 left-1/2','-top-1 -right-1','top-1/2 -left-1','top-1/2 -right-1','-bottom-1 -left-1','-bottom-1 left-1/2','-bottom-1 -right-1'].map((pos) => (
+                <span key={pos} className={`pointer-events-none absolute ${pos} h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-black/40 bg-white`} />
+              ))}
+            </div>
+            <div className="mt-4 flex items-center justify-center gap-6">
+              {([['brush', Paintbrush], ['pixel', LayoutGrid], ['eraser', Eraser], ['face', ScanFace]] as const).map(([name, Icon]) => (
+                <button key={name} type="button" onClick={() => setTool(name)} data-testid={`button-blur-tool-${name}`} className={tool === name ? 'flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#2eb27e] to-[#7de4ad] text-black shadow-[0_0_22px_rgba(46,178,126,.6)]' : 'flex h-11 w-11 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-white/10'}>
+                  <Icon className="h-5 w-5" strokeWidth={1.8} />
+                </button>
+              ))}
+            </div>
+            <div className="mt-4 flex items-center gap-3">
+              <span className="text-xs font-semibold text-foreground">{T.pb_intensity}</span>
               <input type="range" min={24} max={160} value={brush} onChange={(e) => setBrush(Number(e.target.value))} className="flex-1 accent-[#2eb27e]" data-testid="input-blur-brush" />
-              <button type="button" onClick={undo} disabled={!canUndo} className="flex items-center gap-1.5 rounded-lg border border-[#2eb27e]/40 px-3 py-2 text-xs font-semibold text-foreground disabled:opacity-40" data-testid="button-blur-undo">
-                <RotateCcw className="h-3.5 w-3.5 text-[#7de4ad]" />{T.pb_undo}
-              </button>
+              <span className="w-10 text-end text-xs font-bold text-[#7de4ad]">{intensity}%</span>
             </div>
-            <button type="button" data-testid="button-blur-done" onClick={() => { const c = canvasRef.current; if (c) onApply(c.toDataURL('image/jpeg', 0.92)); setOpen(false); }} className="mt-4 h-11 w-full rounded-xl bg-gradient-to-r from-[#2eb27e] to-[#7de4ad] text-sm font-bold text-black shadow-[0_0_26px_rgba(46,178,126,.55)]">
-              {T.pb_done}
-            </button>
+            <div className="mt-4 flex gap-3">
+              <button type="button" onClick={reset} data-testid="button-blur-reset" className="h-11 flex-1 rounded-xl border border-[#2eb27e]/40 text-sm font-semibold text-foreground transition-colors hover:bg-white/5">{T.pb_reset}</button>
+              <button type="button" data-testid="button-blur-apply" onClick={() => { const c = canvasRef.current; if (c) onApply(c.toDataURL('image/jpeg', 0.92)); setOpen(false); }} className="h-11 flex-1 rounded-xl bg-gradient-to-r from-[#2eb27e] to-[#7de4ad] text-sm font-bold text-black shadow-[0_0_26px_rgba(46,178,126,.55)]">{T.pb_apply}</button>
+            </div>
+            <button type="button" onClick={() => setOpen(false)} className="mt-3 w-full text-center text-xs font-semibold text-muted-foreground" data-testid="button-blur-cancel-top">{T.pb_cancel}</button>
           </div>
         </div>
       )}
