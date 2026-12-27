@@ -220,6 +220,16 @@ const en = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 } as const;
 
 export type UiKey = keyof typeof en;
@@ -441,6 +451,16 @@ const ar: Dict = {
   dates_reminder: 'موعدك يقترب',
   dates_notify: 'أعلمني',
   dates_notify_on: 'الإشعارات مفعلة',
+  dates_search: 'ابحث في التواريخ',
+  dates_days_left: 'بقي {n} يوم',
+  dates_home: 'الرئيسية',
+  dates_alerts: 'التنبيهات',
+  dates_cat_family: 'العائلة',
+  dates_cat_work: 'العمل',
+  dates_cat_travel: 'السفر',
+  dates_cat_personal: 'شخصي',
+  dates_cat_study: 'الدراسة',
+  dates_category: 'التصنيف',
 };
 
 const dz: Dict = {
@@ -659,6 +679,16 @@ const dz: Dict = {
   dates_reminder: 'موعدك قرب',
   dates_notify: 'علمني',
   dates_notify_on: 'الإشعارات خدامة',
+  dates_search: 'حوس في التواريخ',
+  dates_days_left: 'بقى {n} يوم',
+  dates_home: 'الرئيسية',
+  dates_alerts: 'التنبيهات',
+  dates_cat_family: 'العائلة',
+  dates_cat_work: 'الخدمة',
+  dates_cat_travel: 'السفر',
+  dates_cat_personal: 'شخصي',
+  dates_cat_study: 'القراية',
+  dates_category: 'التصنيف',
 };
 
 const es: Dict = {
@@ -877,6 +907,16 @@ const es: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const de: Dict = {
@@ -1095,6 +1135,16 @@ const de: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const tr: Dict = {
@@ -1313,6 +1363,16 @@ const tr: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const pt: Dict = {
@@ -1531,6 +1591,16 @@ const pt: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const ru: Dict = {
@@ -1749,6 +1819,16 @@ const ru: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const zh: Dict = {
@@ -1967,6 +2047,16 @@ const zh: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const ko: Dict = {
@@ -2185,6 +2275,16 @@ const ko: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const ja: Dict = {
@@ -2403,6 +2503,16 @@ const ja: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const vi: Dict = {
@@ -2621,6 +2731,16 @@ const vi: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 
@@ -2840,6 +2960,16 @@ const fr: Dict = {
   dates_reminder: 'Votre date approche',
   dates_notify: 'Me notifier',
   dates_notify_on: 'Notifications activées',
+  dates_search: 'Rechercher des dates',
+  dates_days_left: '{n} jours restants',
+  dates_home: 'Accueil',
+  dates_alerts: 'Alertes',
+  dates_cat_family: 'Famille',
+  dates_cat_work: 'Travail',
+  dates_cat_travel: 'Voyage',
+  dates_cat_personal: 'Personnel',
+  dates_cat_study: 'Études',
+  dates_category: 'Catégorie',
 };
 
 
@@ -3059,6 +3189,16 @@ const it: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const nl: Dict = {
@@ -3277,6 +3417,16 @@ const nl: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const pl: Dict = {
@@ -3495,6 +3645,16 @@ const pl: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const uk: Dict = {
@@ -3713,6 +3873,16 @@ const uk: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const hi: Dict = {
@@ -3931,6 +4101,16 @@ const hi: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const ur: Dict = {
@@ -4149,6 +4329,16 @@ const ur: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 
@@ -4368,6 +4558,16 @@ const bn: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const id: Dict = {
@@ -4586,6 +4786,16 @@ const id: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const fa: Dict = {
@@ -4804,6 +5014,16 @@ const fa: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const he: Dict = {
@@ -5022,6 +5242,16 @@ const he: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const sv: Dict = {
@@ -5240,6 +5470,16 @@ const sv: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const el: Dict = {
@@ -5458,6 +5698,16 @@ const el: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 
@@ -5677,6 +5927,16 @@ const cs: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const ro: Dict = {
@@ -5895,6 +6155,16 @@ const ro: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const hu: Dict = {
@@ -6113,6 +6383,16 @@ const hu: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const th: Dict = {
@@ -6331,6 +6611,16 @@ const th: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const az: Dict = {
@@ -6549,6 +6839,16 @@ const az: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const ms: Dict = {
@@ -6767,6 +7067,16 @@ const ms: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 
@@ -6986,6 +7296,16 @@ const sw: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const am: Dict = {
@@ -7204,6 +7524,16 @@ const am: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const no: Dict = {
@@ -7422,6 +7752,16 @@ const no: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const da: Dict = {
@@ -7640,6 +7980,16 @@ const da: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const fi: Dict = {
@@ -7858,6 +8208,16 @@ const fi: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const sk: Dict = {
@@ -8076,6 +8436,16 @@ const sk: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 
@@ -8295,6 +8665,16 @@ const hr: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const sr: Dict = {
@@ -8513,6 +8893,16 @@ const sr: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const bg: Dict = {
@@ -8731,6 +9121,16 @@ const bg: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const lt: Dict = {
@@ -8949,6 +9349,16 @@ const lt: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const ka: Dict = {
@@ -9167,6 +9577,16 @@ const ka: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const hy: Dict = {
@@ -9385,6 +9805,16 @@ const hy: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 
@@ -9604,6 +10034,16 @@ const uz: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const kk: Dict = {
@@ -9822,6 +10262,16 @@ const kk: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const ta: Dict = {
@@ -10040,6 +10490,16 @@ const ta: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const te: Dict = {
@@ -10258,6 +10718,16 @@ const te: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const ml: Dict = {
@@ -10476,6 +10946,16 @@ const ml: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const km: Dict = {
@@ -10694,6 +11174,16 @@ const km: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 const my: Dict = {
@@ -10912,6 +11402,16 @@ const my: Dict = {
   dates_reminder: 'Your date is coming',
   dates_notify: 'Notify me',
   dates_notify_on: 'Notifications on',
+  dates_search: 'Search dates',
+  dates_days_left: '{n} days left',
+  dates_home: 'Home',
+  dates_alerts: 'Alerts',
+  dates_cat_family: 'Family',
+  dates_cat_work: 'Work',
+  dates_cat_travel: 'Travel',
+  dates_cat_personal: 'Personal',
+  dates_cat_study: 'Study',
+  dates_category: 'Category',
 };
 
 export const UI: Partial<Record<LumenLanguage, Dict>> = {

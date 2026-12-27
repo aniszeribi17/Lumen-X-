@@ -64,6 +64,10 @@ import {
   Zap,
   CalendarDays,
   Bell,
+  Cake,
+  Briefcase,
+  Plane,
+  Home as HomeIcon,
 } from 'lucide-react';
 
 const BRAND_PATHS: Record<string, string> = {
@@ -2384,7 +2388,7 @@ function Home() {
                     )}
                                   {datesOpen && (
                       <div className="mb-3">
-                        <DatesDoor language={language} onChange={setMyDates} />
+                        <DatesDoor language={language} onChange={setMyDates} onHome={closeAllDoors} onSettings={() => { closeAllDoors(); setPanelView('settings'); }} />
                       </div>
                     )}
                                   {researchOpen && (
@@ -3765,15 +3769,17 @@ const LANG_OPTIONS: { value: LumenLanguage; label: string }[] = [
 
 
 // ---- Your Dates: important dates with reminders, on-device (+ cloud sync key) ----
-interface LumenDateItem { id: number; title: string; date: string; note: string; remindDays: number; }
+type LumenDateCategory = 'family' | 'work' | 'travel' | 'personal' | 'study';
+interface LumenDateItem { id: number; title: string; date: string; note: string; remindDays: number; category: LumenDateCategory; }
 const DATES_KEY = 'lumenx_dates_v1';
 function loadMyDates(): LumenDateItem[] {
   try {
     const raw = JSON.parse(window.localStorage.getItem(DATES_KEY) || '[]') as unknown;
     if (!Array.isArray(raw)) return [];
+    const cats: LumenDateCategory[] = ['family', 'work', 'travel', 'personal', 'study'];
     return raw.filter((d): d is LumenDateItem => !!d && typeof d === 'object'
       && typeof (d as LumenDateItem).title === 'string' && typeof (d as LumenDateItem).date === 'string')
-      .map((d) => ({ id: Number(d.id) || Date.now(), title: d.title, date: d.date, note: typeof d.note === 'string' ? d.note : '', remindDays: Math.max(0, Math.min(30, Number(d.remindDays) || 0)) }));
+      .map((d) => ({ id: Number(d.id) || Date.now(), title: d.title, date: d.date, note: typeof d.note === 'string' ? d.note : '', remindDays: Math.max(0, Math.min(30, Number(d.remindDays) || 0)), category: cats.includes(d.category) ? d.category : 'personal' }));
   } catch { return []; }
 }
 function saveMyDates(list: LumenDateItem[]) {
@@ -3789,11 +3795,11 @@ function daysUntilDate(dateStr: string): number {
 function countdownLabel(T: ReturnType<typeof uiText>, n: number): string {
   if (n === 0) return T.dates_today;
   if (n === 1) return T.dates_tomorrow;
-  if (n > 1) return T.dates_in_days.replace('{n}', String(n));
+  if (n > 1) return T.dates_days_left.replace('{n}', String(n));
   return T.dates_past;
 }
 
-function DatesDoor({ language, onChange }: { language: LumenLanguage; onChange: (list: LumenDateItem[]) => void }) {
+function DatesDoor({ language, onChange, onHome, onSettings }: { language: LumenLanguage; onChange: (list: LumenDateItem[]) => void; onHome: () => void; onSettings: () => void }) {
   const T = uiText(language);
   const [list, setList] = useState<LumenDateItem[]>(() => loadMyDates());
   const [editing, setEditing] = useState<LumenDateItem | null>(null);
@@ -3802,7 +3808,18 @@ function DatesDoor({ language, onChange }: { language: LumenLanguage; onChange: 
   const [date, setDate] = useState('');
   const [note, setNote] = useState('');
   const [remindDays, setRemindDays] = useState(1);
+  const [category, setCategory] = useState<LumenDateCategory>('personal');
+  const [query, setQuery] = useState('');
   const [notifyState, setNotifyState] = useState<string>(() => (typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'));
+
+  const CATS: { key: LumenDateCategory; label: string; Icon: typeof Cake; bg: string }[] = [
+    { key: 'family', label: T.dates_cat_family, Icon: Cake, bg: 'linear-gradient(145deg,#fb7185,#e11d48)' },
+    { key: 'work', label: T.dates_cat_work, Icon: Briefcase, bg: 'linear-gradient(145deg,#34d399,#059669)' },
+    { key: 'travel', label: T.dates_cat_travel, Icon: Plane, bg: 'linear-gradient(145deg,#38bdf8,#2563eb)' },
+    { key: 'personal', label: T.dates_cat_personal, Icon: Heart, bg: 'linear-gradient(145deg,#a78bfa,#7c3aed)' },
+    { key: 'study', label: T.dates_cat_study, Icon: GraduationCap, bg: 'linear-gradient(145deg,#fbbf24,#d97706)' },
+  ];
+  const catOf = (k: LumenDateCategory) => CATS.find((c) => c.key === k) ?? CATS[3];
 
   const commit = (next: LumenDateItem[]) => { setList(next); saveMyDates(next); onChange(next); };
   const sorted = [...list].sort((a, b) => {
@@ -3813,6 +3830,8 @@ function DatesDoor({ language, onChange }: { language: LumenLanguage; onChange: 
     return db - da;
   });
   const upcoming = sorted.filter((d) => daysUntilDate(d.date) >= 0);
+  const q = query.trim().toLowerCase();
+  const visible = q ? sorted.filter((d) => d.title.toLowerCase().includes(q) || d.note.toLowerCase().includes(q) || catOf(d.category).label.toLowerCase().includes(q)) : sorted;
 
   useEffect(() => {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
@@ -3828,13 +3847,13 @@ function DatesDoor({ language, onChange }: { language: LumenLanguage; onChange: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const openAdd = () => { setEditing(null); setTitle(''); setDate(''); setNote(''); setRemindDays(1); setShowForm(true); };
-  const openEdit = (item: LumenDateItem) => { setEditing(item); setTitle(item.title); setDate(item.date); setNote(item.note); setRemindDays(item.remindDays); setShowForm(true); };
+  const openAdd = () => { setEditing(null); setTitle(''); setDate(''); setNote(''); setRemindDays(1); setCategory('personal'); setShowForm(true); };
+  const openEdit = (item: LumenDateItem) => { setEditing(item); setTitle(item.title); setDate(item.date); setNote(item.note); setRemindDays(item.remindDays); setCategory(item.category); setShowForm(true); };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!title.trim() || !date) return;
-    if (editing) commit(list.map((d) => (d.id === editing.id ? { ...d, title: title.trim(), date, note: note.trim(), remindDays } : d)));
-    else commit([...list, { id: Date.now(), title: title.trim(), date, note: note.trim(), remindDays }]);
+    if (editing) commit(list.map((d) => (d.id === editing.id ? { ...d, title: title.trim(), date, note: note.trim(), remindDays, category } : d)));
+    else commit([...list, { id: Date.now(), title: title.trim(), date, note: note.trim(), remindDays, category }]);
     setShowForm(false); setEditing(null);
   };
   const remove = (id: number) => { commit(list.filter((d) => d.id !== id)); if (editing?.id === id) { setShowForm(false); setEditing(null); } };
@@ -3842,95 +3861,98 @@ function DatesDoor({ language, onChange }: { language: LumenLanguage; onChange: 
     if (typeof Notification === 'undefined') return;
     try { setNotifyState(await Notification.requestPermission()); } catch { /* ignore */ }
   };
-  const monthLabel = (dateStr: string) => {
-    const [y, m, d] = dateStr.split('-').map(Number);
-    try { return new Intl.DateTimeFormat(language === 'dz' ? 'ar-DZ' : language, { month: 'short' }).format(new Date(y, m - 1, d)); } catch { return ''; }
+  const fmt = (d: Date, opts: Intl.DateTimeFormatOptions) => {
+    try { return new Intl.DateTimeFormat(language === 'dz' ? 'ar-DZ' : language, opts).format(d); } catch { return ''; }
   };
   const fullLabel = (dateStr: string) => {
     const [y, m, d] = dateStr.split('-').map(Number);
-    try { return new Intl.DateTimeFormat(language === 'dz' ? 'ar-DZ' : language, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(y, m - 1, d)); } catch { return dateStr; }
+    return fmt(new Date(y, m - 1, d), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) || dateStr;
   };
 
   return (
-    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-dates-door">
-      <div className="mb-4 flex items-center gap-2.5">
-        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
-        <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
-      </div>
-      <div className="flex items-center gap-2 text-accent">
-        <CalendarDays className="h-4 w-4" strokeWidth={1.7} />
-        <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">{T.dates_title}</h2>
-      </div>
-      <p className="mt-3 text-sm leading-6 text-muted-foreground">{T.dates_intro}</p>
-
-      <div className="mt-4 flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/[.06] px-4 py-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><CalendarDays className="h-5 w-5" strokeWidth={1.8} /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-foreground">{T.dates_upcoming.replace('{n}', String(upcoming.length))}</span>
-          {upcoming[0] && <span className="block truncate text-xs text-muted-foreground" dir="auto">{upcoming[0].title} · {countdownLabel(T, daysUntilDate(upcoming[0].date))}</span>}
-        </span>
-        {notifyState === 'default' && (
-          <button type="button" onClick={() => void enableNotify()} data-testid="button-dates-notify" className="flex shrink-0 items-center gap-1.5 rounded-full border border-primary/40 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10">
-            <Bell className="h-3.5 w-3.5" strokeWidth={1.9} />{T.dates_notify}
-          </button>
-        )}
-        {notifyState === 'granted' && <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-primary"><Bell className="h-3.5 w-3.5" strokeWidth={1.9} />{T.dates_notify_on}</span>}
+    <article className="overflow-hidden rounded-[22px] border border-[#2eb27e]/25 bg-[#03130c] p-4 shadow-[0_18px_50px_rgba(0,0,0,.45)] sm:p-5" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-dates-door">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-[26px] font-extrabold leading-none text-white">{T.dates_title}</h2>
+            <span className="rounded-full bg-[#2eb27e]/25 px-2.5 py-1 text-[11px] font-bold text-[#7de4ad]">{T.dates_upcoming.replace('{n}', String(upcoming.length))}</span>
+          </div>
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-white/55"><CalendarDays className="h-3.5 w-3.5" strokeWidth={1.8} />{fmt(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        </div>
+        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-11 w-11 shrink-0 rounded-full border-2 border-[#2eb27e]/60 object-cover" />
       </div>
 
-      {sorted.length === 0 && !showForm && <p className="mt-5 text-sm leading-6 text-muted-foreground">{T.dates_empty}</p>}
+      <label className="mt-4 flex h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.05] px-3">
+        <Search className="h-4 w-4 shrink-0 text-white/45" strokeWidth={1.9} />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={T.dates_search} dir="auto" data-testid="input-dates-search" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/40" />
+      </label>
 
-      <div className="mt-4 space-y-2.5">
-        {sorted.map((item) => {
+      {sorted.length === 0 && !showForm && <p className="mt-5 text-sm leading-6 text-white/60">{T.dates_empty}</p>}
+
+      <div className="mt-3.5 space-y-2.5">
+        {visible.map((item) => {
           const n = daysUntilDate(item.date);
           const past = n < 0;
-          const soon = n >= 0 && n <= item.remindDays;
+          const nearest = !past && upcoming[0]?.id === item.id;
+          const cat = catOf(item.category);
+          const Icon = cat.Icon;
           return (
-            <div key={item.id} className={`flex items-stretch gap-3 rounded-2xl border p-3 ${past ? 'border-border/50 opacity-50' : soon ? 'border-primary/60 bg-primary/[.08] shadow-[0_0_24px_rgba(46,178,126,.28)]' : 'border-border/70 bg-background/30'}`} data-testid={`card-date-${item.id}`}>
-              <div className={`grid w-[68px] shrink-0 place-items-center rounded-xl px-1 py-2 text-center ${past ? 'bg-secondary/60' : 'bg-gradient-to-b from-[#7de4ad] to-[#2eb27e] shadow-[0_6px_20px_rgba(46,178,126,.45)]'}`}>
-                <span>
-                  <span className={`block text-[26px] font-extrabold leading-none ${past ? 'text-muted-foreground' : 'text-[#06281a]'}`}>{item.date.split('-')[2]?.replace(/^0/, '')}</span>
-                  <span className={`mt-1 block text-[10px] font-bold uppercase tracking-[.14em] ${past ? 'text-muted-foreground' : 'text-[#06281a]/80'}`}>{monthLabel(item.date)}</span>
-                </span>
+            <div key={item.id} className={`flex items-center gap-3 rounded-2xl border p-3 ${past ? 'border-white/5 bg-white/[.02] opacity-45' : 'border-white/10 bg-white/[.045]'}`} data-testid={`card-date-${item.id}`}>
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] text-white shadow-lg" style={{ background: cat.bg }}><Icon className="h-6 w-6" strokeWidth={1.9} /></span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[15px] font-semibold text-white" dir="auto">{item.title}</p>
+                <p className="mt-0.5 truncate text-xs text-white/50">{fullLabel(item.date)} • {cat.label}</p>
+                {item.note && <p className="mt-0.5 truncate text-xs text-white/40" dir="auto">{item.note}</p>}
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-white/40"><Bell className="h-3 w-3 text-[#7de4ad]" strokeWidth={1.9} />{item.remindDays === 0 ? T.dates_remind_same : T.dates_remind.replace('{n}', String(item.remindDays))}</p>
               </div>
-              <div className="min-w-0 flex-1 py-0.5">
-                <div className="flex items-start gap-2">
-                  <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-foreground" dir="auto">{item.title}</p>
-                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${past ? 'bg-secondary text-muted-foreground' : 'bg-primary text-primary-foreground'}`}>{countdownLabel(T, n)}</span>
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">{fullLabel(item.date)}</p>
-                {item.note && <p className="mt-1 truncate text-xs text-muted-foreground" dir="auto">{item.note}</p>}
-                <div className="mt-2 flex items-center gap-2">
-                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground"><Bell className="h-3 w-3 text-primary" strokeWidth={1.9} />{item.remindDays === 0 ? T.dates_remind_same : T.dates_remind.replace('{n}', String(item.remindDays))}</span>
-                  <span className="flex-1" />
-                  <button type="button" onClick={() => openEdit(item)} aria-label={T.dates_edit} data-testid={`button-date-edit-${item.id}`} className="grid h-7 w-7 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:text-foreground"><Pencil className="h-3.5 w-3.5" strokeWidth={1.8} /></button>
-                  <button type="button" onClick={() => remove(item.id)} aria-label={T.dates_delete} data-testid={`button-date-delete-${item.id}`} className="grid h-7 w-7 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:text-destructive"><Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} /></button>
-                </div>
-              </div>
+              <span className={`shrink-0 rounded-xl px-2.5 py-2 text-center text-[11px] font-extrabold leading-tight ${nearest ? 'bg-gradient-to-b from-[#7de4ad] to-[#2eb27e] text-[#06281a] shadow-[0_6px_20px_rgba(46,178,126,.5)]' : 'bg-[#2eb27e]/15 text-[#7de4ad]'}`}>{countdownLabel(T, n)}</span>
+              <span className="flex shrink-0 flex-col gap-1">
+                <button type="button" onClick={() => openEdit(item)} aria-label={T.dates_edit} data-testid={`button-date-edit-${item.id}`} className="grid h-7 w-7 place-items-center rounded-md text-white/50 transition-colors hover:text-white"><Pencil className="h-3.5 w-3.5" strokeWidth={1.8} /></button>
+                <button type="button" onClick={() => remove(item.id)} aria-label={T.dates_delete} data-testid={`button-date-delete-${item.id}`} className="grid h-7 w-7 place-items-center rounded-md text-white/50 transition-colors hover:text-red-400"><Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} /></button>
+              </span>
             </div>
           );
         })}
       </div>
 
       {showForm ? (
-        <form onSubmit={submit} className="mt-4 space-y-2.5 rounded-2xl border border-primary/30 bg-primary/[.05] p-4" data-testid="form-date">
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={T.dates_title_ph} dir="auto" data-testid="input-date-title" className="h-11 w-full rounded-lg border border-border/90 bg-background/40 px-3 text-sm text-foreground outline-none focus:border-primary/50" />
+        <form onSubmit={submit} className="mt-4 space-y-2.5 rounded-2xl border border-[#2eb27e]/30 bg-white/[.04] p-4" data-testid="form-date">
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={T.dates_title_ph} dir="auto" data-testid="input-date-title" className="h-11 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white outline-none focus:border-[#2eb27e]/60" />
           <div className="flex gap-2">
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} data-testid="input-date-day" className="h-11 min-w-0 flex-1 rounded-lg border border-border/90 bg-background/40 px-3 text-sm text-foreground outline-none focus:border-primary/50" />
-            <select value={remindDays} onChange={(e) => setRemindDays(Number(e.target.value))} data-testid="select-date-remind" aria-label={T.dates_remind_label} className="h-11 shrink-0 cursor-pointer rounded-lg border border-border/90 bg-background/40 px-2 text-sm text-foreground outline-none focus:border-primary/50">
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} data-testid="input-date-day" className="h-11 min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white outline-none [color-scheme:dark] focus:border-[#2eb27e]/60" />
+            <select value={remindDays} onChange={(e) => setRemindDays(Number(e.target.value))} data-testid="select-date-remind" aria-label={T.dates_remind_label} className="h-11 shrink-0 cursor-pointer rounded-lg border border-white/10 bg-black/30 px-2 text-sm text-white outline-none focus:border-[#2eb27e]/60">
               {[0, 1, 2, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d === 0 ? T.dates_remind_same : T.dates_remind.replace('{n}', String(d))}</option>)}
             </select>
           </div>
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={T.dates_note_ph} dir="auto" data-testid="input-date-note" className="h-11 w-full rounded-lg border border-border/90 bg-background/40 px-3 text-sm text-foreground outline-none focus:border-primary/50" />
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={T.dates_category}>
+            {CATS.map((c) => {
+              const Icon = c.Icon;
+              return (
+                <button key={c.key} type="button" onClick={() => setCategory(c.key)} aria-pressed={category === c.key} data-testid={`button-date-cat-${c.key}`} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${category === c.key ? 'border-[#2eb27e] bg-[#2eb27e]/20 text-[#7de4ad]' : 'border-white/10 text-white/55 hover:text-white'}`}>
+                  <span className="grid h-5 w-5 place-items-center rounded-md text-white" style={{ background: c.bg }}><Icon className="h-3 w-3" strokeWidth={2} /></span>{c.label}
+                </button>
+              );
+            })}
+          </div>
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={T.dates_note_ph} dir="auto" data-testid="input-date-note" className="h-11 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white outline-none focus:border-[#2eb27e]/60" />
           <div className="flex gap-2">
             <button type="submit" disabled={!title.trim() || !date} data-testid="button-date-save" className="h-11 flex-1 rounded-xl bg-gradient-to-b from-[#7de4ad] to-[#2eb27e] text-sm font-bold text-[#06281a] shadow-[0_6px_20px_rgba(46,178,126,.45)] transition-opacity disabled:opacity-50">{T.dates_save}</button>
-            <button type="button" onClick={() => { setShowForm(false); setEditing(null); }} data-testid="button-date-cancel" className="h-11 shrink-0 rounded-xl border border-border px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">{T.dates_cancel}</button>
+            <button type="button" onClick={() => { setShowForm(false); setEditing(null); }} data-testid="button-date-cancel" className="h-11 shrink-0 rounded-xl border border-white/15 px-4 text-sm font-medium text-white/60 transition-colors hover:text-white">{T.dates_cancel}</button>
           </div>
         </form>
       ) : (
-        <button type="button" onClick={openAdd} data-testid="button-date-add" className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#7de4ad] to-[#2eb27e] text-[15px] font-bold text-[#06281a] shadow-[0_8px_26px_rgba(46,178,126,.5)] transition-transform active:scale-[.99]">
-          <Plus className="h-5 w-5" strokeWidth={2.4} />{T.dates_add}
+        <button type="button" onClick={openAdd} data-testid="button-date-add" className="mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#7de4ad] to-[#2eb27e] text-[16px] font-extrabold text-[#06281a] shadow-[0_10px_30px_rgba(46,178,126,.55)] transition-transform active:scale-[.99]">
+          <Plus className="h-5 w-5" strokeWidth={2.6} />{T.dates_add}
         </button>
       )}
+
+      <nav className="mt-4 flex items-end justify-around border-t border-white/[.07] pt-3" data-testid="nav-dates-bottom">
+        <button type="button" onClick={onHome} data-testid="button-dates-home" className="flex w-16 flex-col items-center gap-1 text-[11px] font-medium text-white/50 transition-colors hover:text-white"><HomeIcon className="h-5 w-5" strokeWidth={1.9} />{T.dates_home}</button>
+        <span className="flex w-16 flex-col items-center gap-1 text-[11px] font-bold text-[#7de4ad]"><CalendarDays className="h-5 w-5" strokeWidth={2} />{T.dates_title}<span className="h-1 w-1 rounded-full bg-[#2eb27e]" /></span>
+        <button type="button" onClick={openAdd} aria-label={T.dates_add} data-testid="button-dates-plus" className="-mt-5 grid h-12 w-12 place-items-center rounded-full bg-gradient-to-b from-[#7de4ad] to-[#2eb27e] text-[#06281a] shadow-[0_8px_24px_rgba(46,178,126,.55)] transition-transform active:scale-95"><Plus className="h-6 w-6" strokeWidth={2.6} /></button>
+        <button type="button" onClick={() => void enableNotify()} data-testid="button-dates-alerts" className={`flex w-16 flex-col items-center gap-1 text-[11px] font-medium transition-colors hover:text-white ${notifyState === 'granted' ? 'text-[#7de4ad]' : 'text-white/50'}`}><Bell className="h-5 w-5" strokeWidth={1.9} />{T.dates_alerts}</button>
+        <button type="button" onClick={onSettings} data-testid="button-dates-settings" className="flex w-16 flex-col items-center gap-1 text-[11px] font-medium text-white/50 transition-colors hover:text-white"><Settings className="h-5 w-5" strokeWidth={1.9} />{T.nav_settings}</button>
+      </nav>
     </article>
   );
 }
