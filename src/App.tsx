@@ -92,7 +92,7 @@ function AppTile({ href, label, testId, bg, ring, children }: { href: string; la
     </a>
   );
 }
-import { analyzeInput, chatFollowUp, adviseMe, solveStudy, researchTopic, makeFlashcards,
+import { analyzeInput, chatFollowUp, adviseMe, solveStudy, researchTopic, makeFlashcards, rewriteAtLevel, type LumenLevel,
          analyzeImage, checkShield, generalChat, generalChatStream, chatFollowUpStream, analyzeEar, transcribeAudio, fetchNews, readLink, fetchWeather, translateText
        , supportChat, supportChatStream, type
 
@@ -3180,6 +3180,60 @@ function DeckView({ deck, language }: { deck: LumenFlashcardDeck; language: Lume
   );
 }
 
+// ---- Your Level: Simplify / Normal / Deepen segmented control under answers ----
+const LEVEL_KEY = 'lumenx_level_v1';
+function savedLevel(): LumenLevel {
+  try { const v = localStorage.getItem(LEVEL_KEY); return v === 'simplify' || v === 'deepen' ? v : 'normal'; } catch { return 'normal'; }
+}
+function LevelSection({ source, language }: { source: string; language: LumenLanguage }) {
+  const T = uiText(language);
+  const [level, setLevel] = useState<LumenLevel>(() => savedLevel());
+  const [rewritten, setRewritten] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!source || source.trim().length < 40) return null;
+  const choose = async (next: LumenLevel) => {
+    setLevel(next); setError('');
+    try { localStorage.setItem(LEVEL_KEY, next); } catch { /* private mode */ }
+    if (next === 'normal') { setRewritten(''); return; }
+    setBusy(true);
+    try { setRewritten(await rewriteAtLevel({ source, level: next, language })); }
+    catch (e) { setError(e instanceof Error ? e.message : ''); setRewritten(''); }
+    finally { setBusy(false); }
+  };
+  const options: { key: LumenLevel; label: string }[] = [
+    { key: 'simplify', label: T.level_simplify },
+    { key: 'normal', label: T.level_normal },
+    { key: 'deepen', label: T.level_deepen },
+  ];
+  return (
+    <div className="mt-4" data-testid="container-level-section">
+      <p className="mb-2 text-xs font-black text-foreground">{T.level_title}</p>
+      <div className="flex rounded-full border p-1" style={{ borderColor: 'rgba(125,228,173,.35)', background: 'rgba(46,178,126,.07)' }} role="group" aria-label={T.level_title}>
+        {options.map((o) => {
+          const active = level === o.key;
+          return (
+            <button key={o.key} type="button" disabled={busy} onClick={() => void choose(o.key)} data-testid={`button-level-${o.key}`}
+              aria-pressed={active}
+              className="flex h-10 flex-1 items-center justify-center rounded-full text-sm font-bold transition-all active:scale-[.98] disabled:opacity-60"
+              style={active
+                ? { background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', color: '#06231a', boxShadow: '0 4px 18px rgba(46,178,126,.5)' }
+                : { color: '#7de4ad' }}>
+              {busy && active ? T.level_rewriting : o.label}
+            </button>
+          );
+        })}
+      </div>
+      {error && <p className="mt-2 text-sm text-destructive" role="alert">{error}</p>}
+      {rewritten && (
+        <div className="mt-3 rounded-2xl p-4" style={emeraldGlass} data-testid="container-level-rewritten">
+          <p className="whitespace-pre-wrap text-sm leading-6 text-foreground" dir="auto">{rewritten}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function FlashcardsSection({ source, language }: { source: string; language: LumenLanguage }) {
   const T = uiText(language);
   const [deck, setDeck] = useState<LumenFlashcardDeck | null>(null);
@@ -3366,6 +3420,7 @@ function StudyDoor({
             </div>
           )}
           <QuickActions language={language} text={[result.subject, result.finalAnswer, ...(result.givens ?? [])].join('\n')} />
+          <LevelSection language={language} source={[result.subject, ...result.steps.map((step) => `${step.title}: ${step.work}`), result.finalAnswer].join('\n')} />
           <FlashcardsSection language={language} source={[result.subject, ...result.steps.map((step) => `${step.title}: ${step.work}`), result.finalAnswer].join('\n')} />
         </div>
         );
@@ -4164,6 +4219,7 @@ function ResearchDoor({
             </div>
           )}
           <QuickActions language={language} text={result.answer} />
+          <LevelSection language={language} source={result.answer} />
           <FlashcardsSection language={language} source={result.answer} />
         </div>
       )}
@@ -5823,6 +5879,7 @@ function GeneralChat({
               )}
               <span className="whitespace-pre-wrap" dir="auto">{message.displayText ?? message.text}</span>
               {message.role === 'assistant' && <QuickActions language={language} text={message.text} />}
+              {message.role === 'assistant' && <LevelSection language={language} source={message.text} />}
               {message.role === 'user' && !message.audioUrl && (
                 <span className="mt-2 flex">
                   <button type="button" onClick={() => onEditMessage(index)} data-testid={`button-talk-edit-${index}`} className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-[10px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

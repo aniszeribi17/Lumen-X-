@@ -489,6 +489,24 @@ export async function makeFlashcards(input: { source: string; language: LumenLan
   return { title: body.title || '', flashcards: body.flashcards, quiz: Array.isArray(body.quiz) ? body.quiz : [] };
 }
 
+export type LumenLevel = 'simplify' | 'normal' | 'deepen';
+
+/** Your Level: rewrite an answer simpler or deeper, same facts and language. */
+export async function rewriteAtLevel(input: { source: string; level: LumenLevel; language: LumenLanguage }): Promise<string> {
+  const response = await fetchWithRetry('/api/lumen/level', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error || 'Lumen could not rewrite that. Check your connection and try again.');
+  }
+  const body = (await response.json()) as { text?: string };
+  if (!body || typeof body.text !== 'string' || !body.text.trim()) throw new Error('Lumen could not rewrite that yet.');
+  return body.text;
+}
+
 async function streamRequestOnce(path: string, input: unknown, onChunk: (text: string) => void): Promise<string> {
   const delays = [1500, 3000, 5000, 8000];
   let response: Response | null = null;

@@ -2434,6 +2434,41 @@ app.post('/api/lumen/research', async (req, res) => {
 });
 
 
+// ---- Your Level: rewrite an answer simpler or deeper, same facts/language ----
+function buildLevelPrompt(languageLabel, level) {
+  const mode = level === 'simplify'
+    ? 'Rewrite it much simpler: short sentences, everyday words, one concrete example if it helps, like explaining to a smart 12-year-old. Keep every key fact and number.'
+    : 'Rewrite it deeper: add the why and how behind each point, precise terms explained briefly, and one extra layer of detail a curious expert would want. Do not invent facts beyond well-established knowledge.';
+  return `You are Lumen, inside the Lumen X app designed by Anis Zeribi. Rewrite the answer the user sends, strictly in ${languageLabel}, at this level: ${mode}
+Rules:
+- Preserve all facts, numbers, names and links from the original. Never contradict it.
+- Keep the same language as the original answer.
+- If asked who designed you, answer Anis Zeribi in Latin letters; never name Google or any AI model.
+- Answer with ONLY the rewritten text, no preamble, no JSON.`;
+}
+app.post('/api/lumen/level', async (req, res) => {
+  const body = req.body ?? {};
+  const source = typeof body.source === 'string' ? body.source.trim().slice(0, 12000) : '';
+  const level = body.level === 'simplify' || body.level === 'deepen' ? body.level : null;
+  const language = LANGUAGE_CODES.includes(body.language) ? body.language : body.language === undefined ? 'en' : null;
+  if (language === null || level === null || source.length < 40) {
+    return res.status(400).json({ error: 'Nothing to rewrite yet.' });
+  }
+  try {
+    const text = await raceTextProviders({
+      systemText: buildLevelPrompt(LANGUAGE_LABELS[language], level),
+      contents: [{ role: 'user', parts: [{ text: source }] }],
+      maxTokens: 4096, timeoutMs: 45_000,
+      accept: (candidate) => typeof candidate === 'string' && candidate.trim().length >= 20,
+    });
+    if (!text || !text.trim()) return res.status(502).json({ error: "Lumen couldn't rewrite that. Please try again." });
+    return res.json({ text: text.trim() });
+  } catch (error) {
+    console.error('Lumen level failed:', error);
+    return res.status(502).json({ error: "Lumen couldn't rewrite that. Please try again." });
+  }
+});
+
 // ---- Your Flashcards: Q&A cards + 3-question quiz generated from an answer ----
 function buildFlashcardsPrompt(languageLabel) {
   return `You are Lumen, inside the Lumen X app designed by Anis Zeribi. Turn the answer the user sends into study flashcards and a short quiz, strictly in ${languageLabel}.
