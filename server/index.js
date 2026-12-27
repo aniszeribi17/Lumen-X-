@@ -2433,6 +2433,52 @@ app.post('/api/lumen/research', async (req, res) => {
   }
 });
 
+
+// ---- Your Flashcards: Q&A cards + 3-question quiz generated from an answer ----
+function buildFlashcardsPrompt(languageLabel) {
+  return `You are Lumen, inside the Lumen X app designed by Anis Zeribi. Turn the answer the user sends into study flashcards and a short quiz, strictly in ${languageLabel}.
+Rules:
+- Use ONLY facts from the answer. Never invent facts.
+- 4 to 6 flashcards: short question, short clear answer.
+- Exactly 3 quiz questions, each with exactly 3 options and correctIndex 0, 1 or 2. Vary the correct position. Wrong options must be plausible but clearly wrong.
+- title: the topic in a few words.
+Answer with ONLY a JSON object in exactly this shape:
+{"title":"topic","flashcards":[{"q":"question","a":"answer"}],"quiz":[{"q":"question","options":["one","two","three"],"correctIndex":0}]}`;
+}
+function normalizeFlashcards(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const cards = (Array.isArray(raw.flashcards) ? raw.flashcards : [])
+    .filter((c) => c && typeof c.q === 'string' && c.q.trim() && typeof c.a === 'string' && c.a.trim())
+    .slice(0, 6).map((c) => ({ q: c.q.trim().slice(0, 400), a: c.a.trim().slice(0, 800) }));
+  const quiz = (Array.isArray(raw.quiz) ? raw.quiz : [])
+    .filter((q) => q && typeof q.q === 'string' && q.q.trim() && Array.isArray(q.options) && q.options.length === 3 && q.options.every((o) => typeof o === 'string' && o.trim()) && [0,1,2].includes(q.correctIndex))
+    .slice(0, 3).map((q) => ({ q: q.q.trim().slice(0, 400), options: q.options.map((o) => o.trim().slice(0, 300)), correctIndex: q.correctIndex }));
+  if (cards.length < 2 || quiz.length < 1) return null;
+  return { title: typeof raw.title === 'string' ? raw.title.trim().slice(0, 120) : '', flashcards: cards, quiz };
+}
+app.post('/api/lumen/flashcards', async (req, res) => {
+  const body = req.body ?? {};
+  const source = typeof body.source === 'string' ? body.source.trim().slice(0, 12000) : '';
+  const language = LANGUAGE_CODES.includes(body.language) ? body.language : body.language === undefined ? 'en' : null;
+  if (language === null || source.length < 40) {
+    return res.status(400).json({ error: 'Nothing to turn into flashcards yet.' });
+  }
+  try {
+    const replyText = await raceTextProviders({
+      systemText: buildFlashcardsPrompt(LANGUAGE_LABELS[language]),
+      contents: [{ role: 'user', parts: [{ text: source }] }],
+      asJson: true, maxTokens: 4096, timeoutMs: 45_000,
+      accept: (candidate) => { try { return !!normalizeFlashcards(JSON.parse(stripJsonFences(candidate))); } catch { return false; } },
+    });
+    const deck = replyText ? normalizeFlashcards(JSON.parse(stripJsonFences(replyText))) : null;
+    if (!deck) return res.status(502).json({ error: "Lumen couldn't make flashcards from that. Please try again." });
+    return res.json(deck);
+  } catch (error) {
+    console.error('Lumen flashcards failed:', error);
+    return res.status(502).json({ error: "Lumen couldn't make flashcards from that. Please try again." });
+  }
+});
+
 // Unknown API routes get a JSON 404, not the web page.
 // ===== Lumen Bot: the same assistant on Telegram and Messenger =====
 // One brain, two thin adapters. Chat state lives in memory only.

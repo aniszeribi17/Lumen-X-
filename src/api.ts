@@ -466,6 +466,29 @@ export async function researchTopic(input: LumenResearchInput): Promise<LumenRes
 }
 
 
+
+export interface LumenFlashcard { q: string; a: string; }
+export interface LumenQuizQuestion { q: string; options: string[]; correctIndex: number; }
+export interface LumenFlashcardDeck { title: string; flashcards: LumenFlashcard[]; quiz: LumenQuizQuestion[]; }
+
+/** Your Flashcards: Q&A cards + a 3-question quiz generated from an answer. */
+export async function makeFlashcards(input: { source: string; language: LumenLanguage }): Promise<LumenFlashcardDeck> {
+  const response = await fetchWithRetry('/api/lumen/flashcards', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error || 'Lumen could not make flashcards. Check your connection and try again.');
+  }
+  const body = (await response.json()) as LumenFlashcardDeck;
+  if (!body || !Array.isArray(body.flashcards) || body.flashcards.length === 0) {
+    throw new Error('Lumen could not make flashcards yet.');
+  }
+  return { title: body.title || '', flashcards: body.flashcards, quiz: Array.isArray(body.quiz) ? body.quiz : [] };
+}
+
 async function streamRequestOnce(path: string, input: unknown, onChunk: (text: string) => void): Promise<string> {
   const delays = [1500, 3000, 5000, 8000];
   let response: Response | null = null;

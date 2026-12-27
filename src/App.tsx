@@ -9,6 +9,11 @@ import {
     GraduationCap,
     Search,
     ChevronLeft,
+  ChevronRight,
+  Layers,
+  CircleHelp,
+  Clock3,
+  Repeat,
   Folder,
   MoreVertical,
   Plus,
@@ -84,11 +89,11 @@ function AppTile({ href, label, testId, bg, ring, children }: { href: string; la
     </a>
   );
 }
-import { analyzeInput, chatFollowUp, adviseMe, solveStudy, researchTopic,
+import { analyzeInput, chatFollowUp, adviseMe, solveStudy, researchTopic, makeFlashcards,
          analyzeImage, checkShield, generalChat, generalChatStream, chatFollowUpStream, analyzeEar, transcribeAudio, fetchNews, readLink, fetchWeather, translateText
        , supportChat, supportChatStream, type
 
-        LumenAnalysis, type LumenChatMessage, type LumenImageRead, type LumenAdvisorRead, type LumenStudyRead, type LumenResearchResult, type LumenEarResult, type LumenNewsResult, type LumenWeatherResult,
+        LumenAnalysis, type LumenChatMessage, type LumenImageRead, type LumenAdvisorRead, type LumenStudyRead, type LumenResearchResult, type LumenFlashcard, type LumenQuizQuestion, type LumenFlashcardDeck, type LumenEarResult, type LumenNewsResult, type LumenWeatherResult,
         type LumenLanguage, type LumenShieldRead
 
         , type LumenMode } from './api';
@@ -2968,6 +2973,174 @@ const SUPPORT_INTRO: Partial<Record<LumenLanguage, string>> = {
   dz: 'بلاصة هادئة باش تحكي على اللي في قلبك. أنا مساعد دعم داخل هاذ التطبيق: نسمعك، ونعاونك ترتب أفكارك وتفرق بين الحقائق والمخاوف، وترجع لتوازنك. أنا ماشي طبيب وماشي معالج، ما نشخص ما نعالج — وإذا كان اللي راك هازو ثقيل ولا طول، المختص الحقيقي هو الباب الصحيح.',
 };
 
+// ---- Your Flashcards: flip cards, 3-question quiz, 1/3/7-day review ----
+// Emerald glass to match the approved preview: body #2eb27e, glint #7de4ad.
+const FLASHCARDS_KEY = 'lumenx_flashcards_v1';
+interface SavedDeck { id: number; title: string; flashcards: LumenFlashcard[]; quiz: LumenQuizQuestion[]; dueAt: number; }
+function loadSavedDecks(): SavedDeck[] {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(FLASHCARDS_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter((d) => d && Array.isArray(d.flashcards) && d.flashcards.length > 0) : [];
+  } catch { return []; }
+}
+function saveDeckForReview(deck: LumenFlashcardDeck, days: number) {
+  const decks = loadSavedDecks().filter((d) => d.title !== deck.title);
+  decks.push({ id: Date.now(), title: deck.title, flashcards: deck.flashcards, quiz: deck.quiz, dueAt: Date.now() + days * 86400000 });
+  try { window.localStorage.setItem(FLASHCARDS_KEY, JSON.stringify(decks.slice(-30))); } catch { /* storage full: deck still usable now */ }
+}
+const emeraldGlass: React.CSSProperties = {
+  background: 'linear-gradient(150deg, rgba(46,178,126,.16), rgba(46,178,126,.05) 55%, rgba(125,228,173,.10))',
+  border: '1px solid rgba(125,228,173,.38)',
+  boxShadow: '0 0 24px rgba(46,178,126,.22), inset 0 1px 0 rgba(125,228,173,.25)',
+};
+function DeckView({ deck, language }: { deck: LumenFlashcardDeck; language: LumenLanguage }) {
+  const T = uiText(language);
+  const [index, setIndex] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [savedDays, setSavedDays] = useState<number | null>(null);
+  const card = deck.flashcards[Math.min(index, deck.flashcards.length - 1)];
+  const answered = Object.keys(answers).length;
+  const score = deck.quiz.reduce((sum, q, i) => sum + (answers[i] === q.correctIndex ? 1 : 0), 0);
+  const move = (next: number) => { setIndex(Math.max(0, Math.min(deck.flashcards.length - 1, next))); setFlipped(false); };
+  return (
+    <div className="space-y-4" data-testid="container-flashcards-deck">
+      {deck.title && <p className="text-sm font-bold text-foreground" dir="auto">{deck.title}</p>}
+      <div className="rounded-2xl p-4" style={emeraldGlass}>
+        <div className="mb-3 flex items-center justify-between">
+          <span className="flex items-center gap-2 text-sm font-bold text-foreground"><Layers className="h-4 w-4" style={{ color: '#7de4ad' }} strokeWidth={1.9} />{T.flashcard_card}</span>
+          <span className="text-xs font-semibold" style={{ color: '#7de4ad' }}>{index + 1} / {deck.flashcards.length}</span>
+        </div>
+        <div className="mb-3 h-1.5 overflow-hidden rounded-full" style={{ background: 'rgba(125,228,173,.18)' }}>
+          <div className="h-full rounded-full transition-all duration-500" style={{ width: `${((index + 1) / deck.flashcards.length) * 100}%`, background: 'linear-gradient(90deg,#2eb27e,#7de4ad)' }} />
+        </div>
+        <div style={{ perspective: '1000px' }}>
+          <div className="relative min-h-[170px] transition-transform duration-500" style={{ transformStyle: 'preserve-3d', transform: flipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }}>
+            <div className="absolute inset-0 flex items-center justify-center rounded-xl px-5 py-6 text-center" style={{ ...emeraldGlass, backfaceVisibility: 'hidden' }}>
+              <p className="text-base font-semibold leading-7 text-foreground" dir="auto">{card.q}</p>
+            </div>
+            <div className="absolute inset-0 flex items-center justify-center rounded-xl px-5 py-6 text-center" style={{ ...emeraldGlass, backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}>
+              <p className="text-base leading-7 text-foreground" dir="auto">{card.a}</p>
+            </div>
+          </div>
+        </div>
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <button type="button" onClick={() => move(index - 1)} disabled={index === 0} aria-label="Previous card" data-testid="button-flashcard-prev" className="grid h-10 w-10 place-items-center rounded-full border disabled:opacity-35" style={{ borderColor: 'rgba(125,228,173,.4)', color: '#7de4ad' }}><ChevronLeft className="h-5 w-5" strokeWidth={2} /></button>
+          <button type="button" onClick={() => setFlipped((f) => !f)} data-testid="button-flashcard-flip" className="flex h-11 items-center gap-2 rounded-full px-6 text-sm font-bold text-[#06231a] transition-transform active:scale-95" style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', boxShadow: '0 4px 18px rgba(46,178,126,.45)' }}>
+            <Repeat className="h-4 w-4" strokeWidth={2.2} />{T.flashcard_flip}
+          </button>
+          <button type="button" onClick={() => move(index + 1)} disabled={index >= deck.flashcards.length - 1} aria-label="Next card" data-testid="button-flashcard-next" className="grid h-10 w-10 place-items-center rounded-full border disabled:opacity-35" style={{ borderColor: 'rgba(125,228,173,.4)', color: '#7de4ad' }}><ChevronRight className="h-5 w-5" strokeWidth={2} /></button>
+        </div>
+        <div className="mt-3 flex justify-center gap-1.5">
+          {deck.flashcards.map((_, i) => (
+            <span key={i} className="h-1.5 rounded-full transition-all" style={{ width: i === index ? 18 : 6, background: i === index ? '#7de4ad' : 'rgba(125,228,173,.3)' }} />
+          ))}
+        </div>
+      </div>
+
+      {deck.quiz.length > 0 && (
+        <div>
+          <div className="mb-2.5 flex items-center justify-between">
+            <span className="flex items-center gap-2 text-sm font-bold text-foreground"><CircleHelp className="h-4 w-4" style={{ color: '#7de4ad' }} strokeWidth={1.9} />{T.flashcards_quiz}</span>
+            {answered === deck.quiz.length && <span className="text-xs font-bold" style={{ color: '#7de4ad' }}>{T.flashcards_score}: {score} / {deck.quiz.length}</span>}
+          </div>
+          <div className="space-y-4">
+            {deck.quiz.map((q, qi) => (
+              <div key={qi}>
+                <p className="mb-2 text-sm font-semibold leading-6 text-foreground" dir="auto">{qi + 1}. {q.q}</p>
+                <div className="space-y-2">
+                  {q.options.map((option, oi) => {
+                    const chosen = answers[qi] === oi;
+                    const revealed = answers[qi] !== undefined;
+                    const correct = oi === q.correctIndex;
+                    return (
+                      <button key={oi} type="button" disabled={revealed} onClick={() => setAnswers((a) => ({ ...a, [qi]: oi }))} data-testid={`button-quiz-${qi}-${oi}`}
+                        className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left transition-all active:scale-[.99]"
+                        style={revealed && correct ? { ...emeraldGlass, border: '1px solid #7de4ad' } : revealed && chosen ? { background: 'rgba(220,60,60,.12)', border: '1px solid rgba(220,60,60,.55)' } : { background: 'rgba(46,178,126,.05)', border: '1px solid rgba(125,228,173,.22)' }}>
+                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-black text-[#06231a]" style={{ background: revealed && correct ? '#7de4ad' : 'rgba(125,228,173,.35)' }}>{'ABC'[oi]}</span>
+                        <span className="flex-1 text-sm leading-6 text-foreground" dir="auto">{option}</span>
+                        {revealed && correct && <Check className="h-5 w-5 shrink-0" style={{ color: '#7de4ad' }} strokeWidth={2.6} />}
+                        {revealed && chosen && !correct && <X className="h-5 w-5 shrink-0 text-red-400" strokeWidth={2.6} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div>
+        <span className="mb-2.5 flex items-center gap-2 text-sm font-bold text-foreground"><Clock3 className="h-4 w-4" style={{ color: '#7de4ad' }} strokeWidth={1.9} />{T.flashcards_review}</span>
+        <div className="grid grid-cols-3 gap-2.5">
+          {[1, 3, 7].map((days) => (
+            <button key={days} type="button" onClick={() => { saveDeckForReview(deck, days); setSavedDays(days); }} data-testid={`button-review-${days}d`}
+              className="rounded-2xl py-3.5 text-lg font-black transition-all active:scale-95"
+              style={savedDays === days ? { background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', color: '#06231a', boxShadow: '0 4px 18px rgba(46,178,126,.45)' } : { ...emeraldGlass, color: '#7de4ad' }}>
+              {days}d
+            </button>
+          ))}
+        </div>
+        {savedDays !== null && <p className="mt-2 text-center text-xs font-semibold" style={{ color: '#7de4ad' }}>{T.flashcards_saved.replace('{d}', String(savedDays))}</p>}
+      </div>
+    </div>
+  );
+}
+
+function FlashcardsSection({ source, language }: { source: string; language: LumenLanguage }) {
+  const T = uiText(language);
+  const [deck, setDeck] = useState<LumenFlashcardDeck | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const make = async () => {
+    setBusy(true); setError('');
+    try { setDeck(await makeFlashcards({ source, language })); }
+    catch (e) { setError(e instanceof Error ? e.message : ''); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="mt-5 border-t border-border/70 pt-4" data-testid="container-flashcards-section">
+      <div className="mb-3 flex items-center gap-2">
+        <Layers className="h-4 w-4" style={{ color: '#7de4ad' }} strokeWidth={1.9} />
+        <h3 className="text-sm font-black text-foreground">{T.flashcards_title}</h3>
+      </div>
+      {!deck && (
+        <button type="button" onClick={() => void make()} disabled={busy} data-testid="button-flashcards-make"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-bold text-[#06231a] transition-all active:scale-[.98] disabled:opacity-60"
+          style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', boxShadow: '0 4px 18px rgba(46,178,126,.4)' }}>
+          {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#06231a]/30 border-t-[#06231a]" /> : <Layers className="h-4 w-4" strokeWidth={2.2} />}
+          {busy ? T.flashcards_making : T.flashcards_make}
+        </button>
+      )}
+      {error && <p className="mt-2 text-sm text-destructive" role="alert">{error}</p>}
+      {deck && <DeckView deck={deck} language={language} />}
+    </div>
+  );
+}
+
+function FlashcardsDue({ language }: { language: LumenLanguage }) {
+  const T = uiText(language);
+  const [due, setDue] = useState<SavedDeck[]>([]);
+  const [open, setOpen] = useState<SavedDeck | null>(null);
+  useEffect(() => { setDue(loadSavedDecks().filter((d) => d.dueAt <= Date.now())); }, []);
+  if (due.length === 0) return null;
+  return (
+    <div className="mt-4 rounded-2xl p-4" style={emeraldGlass} data-testid="container-flashcards-due">
+      <p className="mb-2.5 flex items-center gap-2 text-sm font-black text-foreground"><Clock3 className="h-4 w-4" style={{ color: '#7de4ad' }} strokeWidth={2} />{T.flashcards_due}</p>
+      <div className="flex flex-wrap gap-2">
+        {due.map((d) => (
+          <button key={d.id} type="button" onClick={() => setOpen(open?.id === d.id ? null : d)} data-testid={`button-due-deck-${d.id}`}
+            className="rounded-full px-4 py-2 text-xs font-bold text-[#06231a]" style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)' }} dir="auto">
+            {d.title || T.flashcards_title}
+          </button>
+        ))}
+      </div>
+      {open && <div className="mt-4"><DeckView deck={open} language={language} /></div>}
+    </div>
+  );
+}
+
 function StudyDoor({
   problem,
   imageData,
@@ -3011,6 +3184,7 @@ function StudyDoor({
         <h2 className="font-mono-label text-[9px] uppercase tracking-[.18em]">Your study</h2>
       </div>
       <p dir="ltr" className="mt-3 text-left text-sm leading-6 text-muted-foreground">{T.study_intro}</p>
+      <FlashcardsDue language={language} />
 
       <textarea
         value={problem}
@@ -3099,6 +3273,7 @@ function StudyDoor({
               <p className="mt-1.5 text-sm leading-6 text-muted-foreground" dir="auto">{result.watchOut}</p>
             </div>
           )}
+          <FlashcardsSection language={language} source={[result.subject, ...result.steps.map((step) => `${step.title}: ${step.work}`), result.finalAnswer].join('\n')} />
         </div>
         );
       })}
@@ -3895,6 +4070,7 @@ function ResearchDoor({
               </ul>
             </div>
           )}
+          <FlashcardsSection language={language} source={result.answer} />
         </div>
       )}
     </article>
