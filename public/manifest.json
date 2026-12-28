@@ -26,5 +26,59 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Your Study",
+      "short_name": "Study",
+      "description": "Open Your Study",
+      "url": "/?door=study",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Your Shield",
+      "short_name": "Shield",
+      "description": "Open Your Shield",
+      "url": "/?door=shield",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Your Ear",
+      "short_name": "Ear",
+      "description": "Open Your Ear",
+      "url": "/?door=ear",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Your Translator",
+      "short_name": "Translator",
+      "description": "Open Your Translator",
+      "url": "/?door=translator",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

@@ -115,6 +115,7 @@ import { UI, uiText } from './i18n';
 
 import { prepareImageForAnalysis } from './image';
 import SevenDoor from './features7';
+import ChatTools from './tools7';
 
 // Lumen X — one page: paste something unclear, get a clear read.
 // The whole screen lives in this file, in four small pieces at the bottom:
@@ -327,7 +328,7 @@ function Home() {
   const [authProviders, setAuthProviders] = useState<{ facebook: boolean; google: boolean }>({ facebook: false, google: false });
   const [deleteArm, setDeleteArm] = useState(false);
   const authSessionRef = useRef<LxSession | null>(null);
-  const SYNC_KEYS = ['lumenx_conversations_v1', 'lumen-x-projects', 'lumen-x-history', 'lumenx_memory_facts', 'lumenx_signature', 'lumenx_voice_uri', 'lumenx_voice_kind', 'lumenx_dates_v1', 'lumenx_memory_v1', 'lumenx_wallet_v1', 'lumenx_health_v1', 'lumenx_habits_v1', 'lumenx_sound_idx', 'lumenx_sound_voice'];
+  const SYNC_KEYS = ['lumenx_conversations_v1', 'lumen-x-projects', 'lumen-x-history', 'lumenx_memory_facts', 'lumenx_signature', 'lumenx_voice_uri', 'lumenx_voice_kind', 'lumenx_dates_v1', 'lumenx_memory_v1', 'lumenx_wallet_v1', 'lumenx_health_v1', 'lumenx_habits_v1', 'lumenx_sound_idx', 'lumenx_sound_voice', 'lumenx_coach_body', 'lumenx_coach_goal', 'lumenx_coach_plan', 'lumenx_radar_v1', 'lumenx_library_v1', 'lumenx_mirror_last'];
   const syncSnapshot = (): { store: Record<string, string | null>; updatedAt: number } => {
     const store: Record<string, string | null> = {};
     for (const k of SYNC_KEYS) { try { store[k] = window.localStorage.getItem(k); } catch { store[k] = null; } }
@@ -487,6 +488,17 @@ function Home() {
     else setTranslatorOpen(true);
     setPanelOpen(false);
   };
+
+  useEffect(() => {
+    try {
+      const door = new URLSearchParams(window.location.search).get('door');
+      if (door === 'study') openDoorFromPanel('study');
+      else if (door === 'ear') openEar();
+      else if (door === 'shield' || door === 'translator') openAnyDoor(door);
+      if (door) window.history.replaceState(null, '', window.location.pathname);
+    } catch { /* ignore */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const startNewChat = () => {
     setActiveProjectId(null);
@@ -2272,6 +2284,7 @@ function Home() {
                       </button>
                     </div>
                   )}
+                  <ChatTools language={language} onShortcut={(d) => { if (d === 'study') openDoorFromPanel('study'); else if (d === 'ear') openEar(); else openAnyDoor(d); }} />
                   <GeneralChat
                     messages={talkMessages}
                     input={talkInput}
