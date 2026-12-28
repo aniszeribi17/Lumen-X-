@@ -114,6 +114,7 @@ import { analyzeInput, chatFollowUp, adviseMe, solveStudy, researchTopic, makeFl
 import { UI, uiText } from './i18n';
 
 import { prepareImageForAnalysis } from './image';
+import SevenDoor from './features7';
 
 // Lumen X — one page: paste something unclear, get a clear read.
 // The whole screen lives in this file, in four small pieces at the bottom:
@@ -302,6 +303,7 @@ function Home() {
   const [labOpen, setLabOpen] = useState(false);
   const [translatorOpen, setTranslatorOpen] = useState(false);
   const [datesOpen, setDatesOpen] = useState(false);
+  const [sevenOpen, setSevenOpen] = useState(false);
   const [myDates, setMyDates] = useState<LumenDateItem[]>(() => loadMyDates());
   const [researchQuestion, setResearchQuestion] = useState('');
   const [researchResult, setResearchResult] = useState<LumenResearchResult | null>(null);
@@ -325,7 +327,7 @@ function Home() {
   const [authProviders, setAuthProviders] = useState<{ facebook: boolean; google: boolean }>({ facebook: false, google: false });
   const [deleteArm, setDeleteArm] = useState(false);
   const authSessionRef = useRef<LxSession | null>(null);
-  const SYNC_KEYS = ['lumenx_conversations_v1', 'lumen-x-projects', 'lumen-x-history', 'lumenx_memory_facts', 'lumenx_signature', 'lumenx_voice_uri', 'lumenx_voice_kind', 'lumenx_dates_v1'];
+  const SYNC_KEYS = ['lumenx_conversations_v1', 'lumen-x-projects', 'lumen-x-history', 'lumenx_memory_facts', 'lumenx_signature', 'lumenx_voice_uri', 'lumenx_voice_kind', 'lumenx_dates_v1', 'lumenx_memory_v1', 'lumenx_wallet_v1', 'lumenx_health_v1', 'lumenx_habits_v1', 'lumenx_sound_idx', 'lumenx_sound_voice'];
   const syncSnapshot = (): { store: Record<string, string | null>; updatedAt: number } => {
     const store: Record<string, string | null> = {};
     for (const k of SYNC_KEYS) { try { store[k] = window.localStorage.getItem(k); } catch { store[k] = null; } }
@@ -465,10 +467,10 @@ function Home() {
   const closeAllDoors = () => {
     setReadOpen(false); setTalkOpen(false); setSupportOpen(false); setImageDoorOpen(false);
     setShieldOpen(false); setAdvisorOpen(false); setStudyOpen(false); setResearchOpen(false);
-    setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false); setTranslatorOpen(false); setDatesOpen(false);
+    setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false); setTranslatorOpen(false); setDatesOpen(false); setSevenOpen(false);
   };
 
-  const openAnyDoor = (door: 'read' | 'image' | 'shield' | 'support' | 'advisor' | 'research' | 'news' | 'weather' | 'lab' | 'translator' | 'dates') => {
+  const openAnyDoor = (door: 'read' | 'image' | 'shield' | 'support' | 'advisor' | 'research' | 'news' | 'weather' | 'lab' | 'translator' | 'dates' | 'seven') => {
     playGreeting();
     closeAllDoors();
     if (door === 'read') setReadOpen(true);
@@ -481,6 +483,7 @@ function Home() {
     else if (door === 'weather') setWeatherOpen(true);
     else if (door === 'lab') setLabOpen(true);
     else if (door === 'dates') { setMyDates(loadMyDates()); setDatesOpen(true); }
+    else if (door === 'seven') setSevenOpen(true);
     else setTranslatorOpen(true);
     setPanelOpen(false);
   };
@@ -745,7 +748,7 @@ function Home() {
     setView('result');
     setErrorMessage('');
     setReadOpen(true);
-    setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false); setTranslatorOpen(false); setDatesOpen(false);
+    setTalkOpen(false); setEarOpen(false); setNewsOpen(false); setWeatherOpen(false); setLabOpen(false); setTranslatorOpen(false); setDatesOpen(false); setSevenOpen(false);
     setSupportOpen(false);
     setImageDoorOpen(false);
     setShieldOpen(false);
@@ -1633,6 +1636,10 @@ function Home() {
                         <span className="ml-auto text-xs text-muted-foreground">{myDates.filter((d) => daysUntilDate(d.date) >= 0).length}</span>
                       </button>
                     </div>
+                      <button type="button" onClick={() => openAnyDoor('seven')} data-testid="button-panel-seven" className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary">
+                        <Sparkles className="h-4 w-4 text-accent" strokeWidth={1.7} />
+                        {(language === 'ar' || language === 'dz') ? 'ذاكرتك · يومك · محفظتك · صحتك · صوتك · ملفاتك · عاداتك' : 'Your Memory · Day · Wallet · Health · Voice · Files · Habits'}
+                      </button>
                     <div className="mt-6 flex items-center gap-2 text-accent">
                       <Sparkles className="h-4 w-4" strokeWidth={1.7} />
                       <h3 className="font-mono-label text-[9px] uppercase tracking-[.18em]">{T.services_label}</h3>
@@ -2394,6 +2401,11 @@ function Home() {
                                   {datesOpen && (
                       <div className="mb-3">
                         <DatesDoor language={language} onChange={setMyDates} onHome={closeAllDoors} onSettings={() => { closeAllDoors(); setPanelView('settings'); }} />
+                      </div>
+                    )}
+                                  {sevenOpen && (
+                      <div className="mb-3">
+                        <SevenDoor language={language} />
                       </div>
                     )}
                                   {researchOpen && (

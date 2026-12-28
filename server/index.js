@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import https from 'node:https';
+import * as webpush from 'web-push';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -3003,6 +3004,71 @@ app.post('/api/messenger/webhook', async (req, res) => {
   }
 });
       
+
+// ---------------------------------------------------------------------------
+// Web Push (2026-12-28): notifications outside the app / lock screen.
+// VAPID keys from env (VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY) or generated once
+// and kept in server/push-keys.json (ephemeral on Render: subscriptions made
+// under old keys stop working after a redeploy that loses the file; setting
+// the env vars makes them permanent). Private key never leaves the server.
+// Subscriptions + client-registered reminders live in server/push-store.json.
+// ---------------------------------------------------------------------------
+const PUSH_KEYS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'push-keys.json');
+const PUSH_STORE_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'push-store.json');
+const vapid = (() => {
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+    return { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
+  }
+  try { const k = JSON.parse(fs.readFileSync(PUSH_KEYS_FILE, 'utf8')); if (k.publicKey && k.privateKey) return k; } catch { /* generate */ }
+  const k = webpush.generateVAPIDKeys();
+  try { fs.writeFileSync(PUSH_KEYS_FILE, JSON.stringify(k)); } catch { /* in-memory only */ }
+  return k;
+})();
+webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:contact.lumenxai@gmail.com', vapid.publicKey, vapid.privateKey);
+const pushStore = (() => {
+  try { const v = JSON.parse(fs.readFileSync(PUSH_STORE_FILE, 'utf8')); if (v && v.subs && v.reminders) return v; } catch { /* fresh */ }
+  return { subs: {}, reminders: [] };
+})();
+function savePushStore() { try { fs.writeFileSync(PUSH_STORE_FILE, JSON.stringify(pushStore)); } catch { /* ignore */ } }
+async function sendPush(sub, payload) {
+  try { await webpush.sendNotification(sub, JSON.stringify(payload)); return true; }
+  catch (err) {
+    if (err && (err.statusCode === 404 || err.statusCode === 410)) { delete pushStore.subs[sub.endpoint]; savePushStore(); }
+    return false;
+  }
+}
+app.get('/api/lumen/push/public-key', (req, res) => { res.json({ publicKey: vapid.publicKey }); });
+app.post('/api/lumen/push/subscribe', (req, res) => {
+  const { subscription, reminders } = req.body || {};
+  if (!subscription || !subscription.endpoint || !subscription.keys) return res.status(400).json({ error: 'Bad subscription.' });
+  pushStore.subs[subscription.endpoint] = subscription;
+  if (Array.isArray(reminders)) {
+    pushStore.reminders = pushStore.reminders.filter((r) => r.endpoint !== subscription.endpoint);
+    for (const r of reminders.slice(0, 100)) {
+      if (r && r.at > Date.now()) pushStore.reminders.push({ id: String(r.id || r.at), endpoint: subscription.endpoint, title: String(r.title || 'Lumen X').slice(0, 80), body: String(r.body || '').slice(0, 200), at: Number(r.at) });
+    }
+  }
+  savePushStore();
+  res.json({ ok: true, reminders: pushStore.reminders.filter((r) => r.endpoint === subscription.endpoint).length });
+});
+app.post('/api/lumen/push/test', async (req, res) => {
+  const sub = pushStore.subs[(req.body || {}).endpoint];
+  if (!sub) return res.status(404).json({ error: 'Not subscribed.' });
+  const ok = await sendPush(sub, { title: 'Lumen X', body: 'Your reminders now reach your phone. 💚', url: '/' });
+  res.status(ok ? 200 : 502).json({ ok });
+});
+setInterval(async () => {
+  const now = Date.now();
+  const due = pushStore.reminders.filter((r) => r.at <= now);
+  if (!due.length) return;
+  pushStore.reminders = pushStore.reminders.filter((r) => r.at > now);
+  savePushStore();
+  for (const r of due) {
+    const sub = pushStore.subs[r.endpoint];
+    if (sub) await sendPush(sub, { title: r.title, body: r.body, url: '/' });
+  }
+}, 60000);
+
 app.use('/api', (req, res) => {
   res.status(404).json({ error: 'Not found.' });
 });
