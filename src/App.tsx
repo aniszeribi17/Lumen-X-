@@ -116,6 +116,7 @@ import { UI, uiText } from './i18n';
 import { prepareImageForAnalysis } from './image';
 import SevenDoor from './features7';
 import ChatTools from './tools7';
+import ChatPowers from './powers7';
 
 // Lumen X — one page: paste something unclear, get a clear read.
 // The whole screen lives in this file, in four small pieces at the bottom:
@@ -328,7 +329,7 @@ function Home() {
   const [authProviders, setAuthProviders] = useState<{ facebook: boolean; google: boolean }>({ facebook: false, google: false });
   const [deleteArm, setDeleteArm] = useState(false);
   const authSessionRef = useRef<LxSession | null>(null);
-  const SYNC_KEYS = ['lumenx_conversations_v1', 'lumen-x-projects', 'lumen-x-history', 'lumenx_memory_facts', 'lumenx_signature', 'lumenx_voice_uri', 'lumenx_voice_kind', 'lumenx_dates_v1', 'lumenx_memory_v1', 'lumenx_wallet_v1', 'lumenx_health_v1', 'lumenx_habits_v1', 'lumenx_sound_idx', 'lumenx_sound_voice', 'lumenx_coach_body', 'lumenx_coach_goal', 'lumenx_coach_plan', 'lumenx_radar_v1', 'lumenx_library_v1', 'lumenx_mirror_last'];
+  const SYNC_KEYS = ['lumenx_conversations_v1', 'lumen-x-projects', 'lumen-x-history', 'lumenx_memory_facts', 'lumenx_signature', 'lumenx_voice_uri', 'lumenx_voice_kind', 'lumenx_dates_v1', 'lumenx_memory_v1', 'lumenx_wallet_v1', 'lumenx_health_v1', 'lumenx_habits_v1', 'lumenx_sound_idx', 'lumenx_sound_voice', 'lumenx_coach_body', 'lumenx_coach_goal', 'lumenx_coach_plan', 'lumenx_radar_v1', 'lumenx_library_v1', 'lumenx_mirror_last', 'lumenx_style_samples', 'lumenx_meetings_v1', 'lumenx_lesson_topic', 'lumenx_lesson_v1', 'lumenx_travel_v1'];
   const syncSnapshot = (): { store: Record<string, string | null>; updatedAt: number } => {
     const store: Record<string, string | null> = {};
     for (const k of SYNC_KEYS) { try { store[k] = window.localStorage.getItem(k); } catch { store[k] = null; } }
@@ -2263,7 +2264,7 @@ function Home() {
                               )}
                             </div>
                           )}
-                          {!datesOpen && myDates.some((d) => { const n = daysUntilDate(d.date); return n >= 0 && n <= d.remindDays; }) && (
+                          {!datesOpen && !(Number((() => { try { return localStorage.getItem('lumenx_focus_until'); } catch { return null; } })() || 0) > Date.now()) && myDates.some((d) => { const n = daysUntilDate(d.date); return n >= 0 && n <= d.remindDays; }) && (
                 <button type="button" onClick={() => openAnyDoor('dates')} data-testid="button-dates-reminder" className="mb-3 flex w-full items-center gap-3 rounded-2xl border border-primary/40 bg-primary/[.08] px-4 py-3 text-left shadow-[0_0_24px_rgba(46,178,126,.25)]" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'}>
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/20 text-primary"><Bell className="h-4 w-4" strokeWidth={1.9} /></span>
                   <span className="min-w-0 flex-1">
@@ -2284,6 +2285,7 @@ function Home() {
                       </button>
                     </div>
                   )}
+                  <ChatPowers language={language} userTexts={talkMessages.filter((m) => m.role === 'user').map((m) => m.displayText || m.text)} />
                   <ChatTools language={language} onShortcut={(d) => { if (d === 'study') openDoorFromPanel('study'); else if (d === 'ear') openEar(); else openAnyDoor(d); }} />
                   <GeneralChat
                     messages={talkMessages}
