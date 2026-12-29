@@ -329,7 +329,7 @@ function Home() {
   const [authProviders, setAuthProviders] = useState<{ facebook: boolean; google: boolean }>({ facebook: false, google: false });
   const [deleteArm, setDeleteArm] = useState(false);
   const authSessionRef = useRef<LxSession | null>(null);
-  const SYNC_KEYS = ['lumenx_conversations_v1', 'lumen-x-projects', 'lumen-x-history', 'lumenx_memory_facts', 'lumenx_signature', 'lumenx_voice_uri', 'lumenx_voice_kind', 'lumenx_dates_v1', 'lumenx_memory_v1', 'lumenx_wallet_v1', 'lumenx_health_v1', 'lumenx_habits_v1', 'lumenx_sound_idx', 'lumenx_sound_voice', 'lumenx_coach_body', 'lumenx_coach_goal', 'lumenx_coach_plan', 'lumenx_radar_v1', 'lumenx_library_v1', 'lumenx_mirror_last', 'lumenx_style_samples', 'lumenx_meetings_v1', 'lumenx_lesson_topic', 'lumenx_lesson_v1', 'lumenx_travel_v1'];
+  const SYNC_KEYS = ['lumenx_conversations_v1', 'lumen-x-projects', 'lumen-x-history', 'lumenx_memory_facts', 'lumenx_signature', 'lumenx_voice_uri', 'lumenx_voice_kind', 'lumenx_dates_v1', 'lumenx_memory_v1', 'lumenx_wallet_v1', 'lumenx_health_v1', 'lumenx_habits_v1', 'lumenx_sound_idx', 'lumenx_sound_voice', 'lumenx_coach_body', 'lumenx_coach_goal', 'lumenx_coach_plan', 'lumenx_radar_v1', 'lumenx_library_v1', 'lumenx_mirror_last', 'lumenx_style_samples', 'lumenx_meetings_v1', 'lumenx_lesson_topic', 'lumenx_lesson_v1', 'lumenx_travel_v1', 'lumenx_promises_v1'];
   const syncSnapshot = (): { store: Record<string, string | null>; updatedAt: number } => {
     const store: Record<string, string | null> = {};
     for (const k of SYNC_KEYS) { try { store[k] = window.localStorage.getItem(k); } catch { store[k] = null; } }

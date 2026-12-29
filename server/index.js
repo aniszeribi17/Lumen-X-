@@ -1609,7 +1609,7 @@ app.post('/api/lumen/general-chat', async (req, res) => {
   });
 
   const memoryNote = typeof body.memory === 'string' && body.memory.trim()
-    ? `\n\nFacts the user asked you to remember about them, written by the user in Settings. Use them naturally when relevant, and never recite them back unasked:\n${body.memory.trim().slice(0, 1500)}`
+    ? `\n\nContext from the app: how to shape this answer, and facts the user asked you to remember. Use them naturally when relevant, and never recite them back unasked:\n${body.memory.trim().slice(0, 4500)}`
     : '';
   const voiceNote = body.voiceCall === true
     ? '\n\nYou are in a LIVE VOICE CALL with the user right now. Reply the way a person talks, not the way a person writes: at most two short sentences, warm and direct, no lists, no headings, no markdown, no long explanations. If the user wants more, they will ask.'

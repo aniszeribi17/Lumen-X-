@@ -1,6 +1,8 @@
 // The contract between the browser and our server.
 // These shapes mirror the original Lumen X API exactly — do not rename fields.
 
+import { invisiblePowersContext } from './invisiblePowers';
+
 export type LumenLanguage = 'ar' | 'en' | 'tr' | 'de' | 'pt' | 'ru' | 'es' | 'zh' | 'ko' | 'ja' | 'vi' | 'dz' | 'fr' | 'it' | 'nl' | 'pl' | 'uk' | 'hi' | 'ur' | 'bn' | 'id' | 'fa' | 'he' | 'sv' | 'el' | 'cs' | 'ro' | 'hu' | 'th' | 'az' | 'ms' | 'sw' | 'am' | 'no' | 'da' | 'fi' | 'sk' | 'hr' | 'sr' | 'bg' | 'lt' | 'ka' | 'hy' | 'uz' | 'kk' | 'ta' | 'te' | 'ml' | 'km' | 'my';
 
 export type LumenMode = 'read' | 'scam' | 'conversation';
@@ -241,9 +243,11 @@ export interface LumenGeneralInput {
   voiceCall?: boolean;
 }
 
-function withMemory(input: LumenGeneralInput): LumenGeneralInput {
+function withMemory(input: LumenGeneralInput & { prompt?: string }): LumenGeneralInput {
   try {
     const parts: string[] = [];
+    const powers = invisiblePowersContext(input.messages ?? [], input.prompt);
+    if (powers) parts.push(powers);
     const memory = window.localStorage.getItem('lumenx_memory_facts')?.trim();
     if (memory) parts.push(memory);
     const rawProject = window.localStorage.getItem('lumenx_active_project');
@@ -252,7 +256,7 @@ function withMemory(input: LumenGeneralInput): LumenGeneralInput {
       const note = (project.note ?? '').trim();
       if (project.title) parts.push(`The user is chatting inside their project "${project.title}".${note ? ` Project notes: ${note}` : ''} Keep your answers relevant to this project.`);
     }
-    if (parts.length > 0) return { ...input, memory: parts.join('\n').slice(0, 2000) };
+    if (parts.length > 0) return { ...input, memory: parts.join('\n').slice(0, 4000) };
   } catch {
     /* storage unavailable */
   }
@@ -264,7 +268,7 @@ export async function generalChat(input: LumenGeneralInput): Promise<string> {
   const response = await fetchWithRetry('/api/lumen/general-chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
+    body: JSON.stringify(withMemory(input)),
   });
 
   if (!response.ok) {
@@ -603,7 +607,7 @@ async function streamRequest(path: string, input: unknown, onChunk: (text: strin
 
 /** Follow-up chat with the reply written live, chunk by chunk. */
 export async function chatFollowUpStream(input: LumenChatInput, onChunk: (text: string) => void): Promise<string> {
-  return streamRequest('/api/lumen/chat', input, onChunk);
+  return streamRequest('/api/lumen/chat', withMemory(input), onChunk);
 }
 
 /** Support chat with the reply written live, chunk by chunk. */
