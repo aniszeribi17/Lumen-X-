@@ -71,6 +71,21 @@
 :root:not([data-theme="emerald"]) [class*="shadow-"] {
   box-shadow: 0 0 42px color-mix(in srgb, var(--color-primary) 35%, transparent) !important;
 }
+:root:not([data-theme="emerald"]) [style*="rgba(10, 45, 32"],
+:root:not([data-theme="emerald"]) [style*="rgba(10,45,32"] {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--color-primary) 32%, #050505), #050505) !important;
+}
+:root:not([data-theme="emerald"]) [class*="from-[#7de4ad]"] {
+  background-image: linear-gradient(to bottom, var(--color-accent), var(--color-primary)) !important;
+}
+:root:not([data-theme="emerald"]) img[src*="dabdoob"],
+:root:not([data-theme="emerald"]) img[src*="logo"] {
+  filter: drop-shadow(0 0 18px var(--color-primary));
+}
+:root[data-theme="violet"] img[src*="logo"] { filter: hue-rotate(95deg) saturate(1.4); }
+:root[data-theme="ruby"] img[src*="logo"] { filter: hue-rotate(210deg) saturate(1.5); }
+:root[data-theme="sapphire"] img[src*="logo"] { filter: hue-rotate(65deg) saturate(1.4); }
+
 
 
 @layer base {
