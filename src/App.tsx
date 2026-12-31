@@ -6493,7 +6493,7 @@ function GeneralChat({
               key={`${message.role}-${index}`}
               className={
                 message.role === 'user'
-                  ? 'rounded-[22px] bg-primary px-4 py-3 text-sm font-semibold leading-6 text-primary-foreground'
+                  ? 'lumen-user-bubble rounded-[22px] px-4 py-3 text-sm font-semibold leading-6 text-primary-foreground'
                   : 'rounded-[22px] bg-[#17191c] px-4 py-3 text-sm leading-6 text-white/90'
               }
             >
