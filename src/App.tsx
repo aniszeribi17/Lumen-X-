@@ -1,4 +1,5 @@
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react';
+import { dabdoobSrcForTheme } from './dabdoobThemes';
 import { initAuth, onAuthChange, signInEmail, signUpEmail, signInOAuth, sendPasswordReset, signOut as authSignOut, pullCloud, pushCloud, type LxSession } from './auth';
 import {
   ArrowRight,
@@ -223,6 +224,7 @@ function Home() {
   });
   useEffect(() => {
     document.documentElement.dataset.theme = crystalTheme;
+    window.dispatchEvent(new CustomEvent('lumenx-theme', { detail: crystalTheme }));
     try { window.localStorage.setItem('lumenx_crystal_theme', crystalTheme); } catch { /* ignore */ }
   }, [crystalTheme]);
   
@@ -337,7 +339,7 @@ function Home() {
   const [authProviders, setAuthProviders] = useState<{ facebook: boolean; google: boolean }>({ facebook: false, google: false });
   const [deleteArm, setDeleteArm] = useState(false);
   const authSessionRef = useRef<LxSession | null>(null);
-  const SYNC_KEYS = ['lumenx_conversations_v1', 'lumen-x-projects', 'lumen-x-history', 'lumenx_memory_facts', 'lumenx_signature', 'lumenx_voice_uri', 'lumenx_voice_kind', 'lumenx_dates_v1', 'lumenx_memory_v1', 'lumenx_wallet_v1', 'lumenx_health_v1', 'lumenx_habits_v1', 'lumenx_sound_idx', 'lumenx_sound_voice', 'lumenx_coach_body', 'lumenx_coach_goal', 'lumenx_coach_plan', 'lumenx_radar_v1', 'lumenx_library_v1', 'lumenx_mirror_last', 'lumenx_style_samples', 'lumenx_meetings_v1', 'lumenx_lesson_topic', 'lumenx_lesson_v1', 'lumenx_travel_v1', 'lumenx_promises_v1'];
+  const SYNC_KEYS = ['lumenx_conversations_v1', 'lumen-x-projects', 'lumen-x-history', 'lumenx_memory_facts', 'lumenx_signature', 'lumenx_voice_uri', 'lumenx_voice_kind', 'lumenx_voice_profile', 'lumenx_dates_v1', 'lumenx_memory_v1', 'lumenx_wallet_v1', 'lumenx_health_v1', 'lumenx_habits_v1', 'lumenx_sound_idx', 'lumenx_sound_voice', 'lumenx_coach_body', 'lumenx_coach_goal', 'lumenx_coach_plan', 'lumenx_radar_v1', 'lumenx_library_v1', 'lumenx_mirror_last', 'lumenx_style_samples', 'lumenx_meetings_v1', 'lumenx_lesson_topic', 'lumenx_lesson_v1', 'lumenx_travel_v1', 'lumenx_promises_v1'];
   const syncSnapshot = (): { store: Record<string, string | null>; updatedAt: number } => {
     const store: Record<string, string | null> = {};
     for (const k of SYNC_KEYS) { try { store[k] = window.localStorage.getItem(k); } catch { store[k] = null; } }
@@ -829,7 +831,7 @@ function Home() {
       voices.find((voice) => hints.some((hint) => voice.name.toLowerCase().includes(hint))) ??
       (voiceKind === 'female' ? voices[0] : voices[1] ?? voices[0]);
     if (picked) utterance.voice = picked;
-    utterance.pitch = savedVoice ? 1 : voiceKind === 'female' ? 1.1 : 0.85;
+    utterance.pitch = currentVoiceProfile().pitch; utterance.rate = currentVoiceProfile().rate;
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
     setIsSpeaking(true);
@@ -2109,7 +2111,7 @@ function Home() {
                   {readOpen && (
               <form onSubmit={handleSubmit} className="luminous-panel rounded-[22px] p-2 sm:p-3">
                 <div className="flex items-center gap-2 px-1.5 pb-1 pt-1.5">
-                  <img src="/dabdoob-face.png" alt="Dabdoob" className="h-8 w-8 rounded-full border border-primary/50 object-cover" />
+                  <DabdoobImg alt="Dabdoob" className="h-8 w-8 rounded-full border border-primary/50 object-cover" />
                   <span className="font-bubble text-sm font-bold text-foreground">Dabdoob</span>
                 </div>
                 <div className="input-frame rounded-[16px] p-4 sm:p-5">
@@ -3676,7 +3678,7 @@ function StudyDoor({
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-study-door">
 
       <div className="mb-4 flex items-center gap-2.5">
-        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <DabdoobImg alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
         <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
       </div>
       <div className="flex items-center gap-2 text-accent">
@@ -4098,7 +4100,7 @@ function DatesDoor({ language, onChange, onHome, onSettings }: { language: Lumen
           </div>
           <p className="mt-2 flex items-center gap-1.5 text-xs text-white/55"><CalendarDays className="h-3.5 w-3.5" strokeWidth={1.8} />{fmt(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         </div>
-        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-11 w-11 shrink-0 rounded-full border-2 border-[#2eb27e]/60 object-cover" />
+        <DabdoobImg alt="Dabdoob" className="h-11 w-11 shrink-0 rounded-full border-2 border-[#2eb27e]/60 object-cover" />
       </div>
 
       <label className="mt-4 flex h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.05] px-3">
@@ -4234,6 +4236,7 @@ function TranslatorDoor({ language }: { language: LumenLanguage }) {
     const voice = resolveSpeakVoice(to);
     if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
     else utterance.lang = VOICE_LOCALE[to];
+    utterance.pitch = currentVoiceProfile().pitch; utterance.rate = currentVoiceProfile().rate;
     window.speechSynthesis.speak(utterance);
   };
 
@@ -4241,7 +4244,7 @@ function TranslatorDoor({ language }: { language: LumenLanguage }) {
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-translator-door">
 
       <div className="mb-4 flex items-center gap-2.5">
-        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <DabdoobImg alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
         <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
       </div>
       <div className="flex items-center gap-2 text-accent">
@@ -4403,7 +4406,7 @@ function LabDoor({ language }: { language: LumenLanguage }) {
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-lab-door">
 
       <div className="mb-4 flex items-center gap-2.5">
-        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <DabdoobImg alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
         <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
       </div>
       <div className="flex items-center gap-2 text-accent">
@@ -4472,7 +4475,7 @@ function WeatherDoor({ language }: { language: LumenLanguage }) {
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-weather-door">
 
       <div className="mb-4 flex items-center gap-2.5">
-        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <DabdoobImg alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
         <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
       </div>
       <div className="flex items-center gap-2 text-accent">
@@ -4586,7 +4589,7 @@ function NewsDoor({ language }: { language: LumenLanguage }) {
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-news-door">
 
       <div className="mb-4 flex items-center gap-2.5">
-        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <DabdoobImg alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
         <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
       </div>
       <div className="flex items-center gap-2 text-accent">
@@ -4709,7 +4712,7 @@ function ResearchDoor({
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-research-door">
 
       <div className="mb-4 flex items-center gap-2.5">
-        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <DabdoobImg alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
         <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
       </div>
       <div className="flex items-center gap-2 text-accent">
@@ -4923,7 +4926,7 @@ function EarDoor({
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-ear-door">
 
       <div className="mb-4 flex items-center gap-2.5">
-        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <DabdoobImg alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
         <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
       </div>
       <div className="flex items-center gap-2 text-accent">
@@ -5043,7 +5046,7 @@ function AdvisorDoor({
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-advisor-door">
 
       <div className="mb-4 flex items-center gap-2.5">
-        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <DabdoobImg alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
         <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
       </div>
       <div className="flex items-center gap-2 text-accent">
@@ -5157,7 +5160,7 @@ function ShieldDoor({
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-shield-door">
 
       <div className="mb-4 flex items-center gap-2.5">
-        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <DabdoobImg alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
         <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
       </div>
       <div className="flex items-center gap-2 text-accent">
@@ -5295,7 +5298,7 @@ function ShieldDoor({
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-image-door">
 
       <div className="mb-4 flex items-center gap-2.5">
-        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <DabdoobImg alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
         <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
       </div>
       <div className="flex items-center gap-2 text-accent">
@@ -5511,92 +5514,132 @@ function speakNow(utterance: SpeechSynthesisUtterance) {
 }
 
 function resolveSpeakVoice(language: LumenLanguage): SpeechSynthesisVoice | null {
+  const profile = currentVoiceProfile();
+  const picked = pickProfileVoice(profile, language);
+  if (picked) return picked;
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  const all = window.speechSynthesis.getVoices();
+  return all[0] ?? null;
+}
+
+function DabdoobImg({ alt, className }: { alt: string; className: string }) {
+  const [theme, setTheme] = useState<string>(() => {
+    try { return window.localStorage.getItem('lumenx_crystal_theme') || 'emerald'; } catch { return 'emerald'; }
+  });
+  useEffect(() => {
+    const onTheme = (event: Event) => setTheme((event as CustomEvent<string>).detail || 'emerald');
+    window.addEventListener('lumenx-theme', onTheme);
+    return () => window.removeEventListener('lumenx-theme', onTheme);
+  }, []);
+  return <img src={dabdoobSrcForTheme(theme)} alt={alt} className={className} />;
+}
+
+// Ten distinct call voices: five women, five men. Each profile picks a
+// different device voice (by gender/name hints in the spoken language) and
+// adds its own pitch/rate, so no two profiles sound alike even on a device
+// that ships few voices.
+interface VoiceProfile { id: string; label: string; gender: 'female' | 'male'; slot: number; pitch: number; rate: number; desc: string }
+const VOICE_PROFILES: VoiceProfile[] = [
+  { id: 'f1', label: 'Anna', gender: 'female', slot: 0, pitch: 1.12, rate: 1.0, desc: 'Bright and clear' },
+  { id: 'f2', label: 'Mira', gender: 'female', slot: 1, pitch: 1.0, rate: 0.96, desc: 'Warm and calm' },
+  { id: 'f3', label: 'Elara', gender: 'female', slot: 2, pitch: 0.92, rate: 0.94, desc: 'Soft and deep' },
+  { id: 'f4', label: 'Mai', gender: 'female', slot: 3, pitch: 1.22, rate: 1.04, desc: 'Light and cheerful' },
+  { id: 'f5', label: 'Valeria', gender: 'female', slot: 4, pitch: 0.86, rate: 0.98, desc: 'Rich and confident' },
+  { id: 'm1', label: 'Liam', gender: 'male', slot: 0, pitch: 0.92, rate: 1.0, desc: 'Clear and young' },
+  { id: 'm2', label: 'Male 2', gender: 'male', slot: 1, pitch: 0.78, rate: 0.95, desc: 'Deep and calm' },
+  { id: 'm3', label: 'Male 3', gender: 'male', slot: 2, pitch: 1.02, rate: 1.03, desc: 'Bright and quick' },
+  { id: 'm4', label: 'Male 4', gender: 'male', slot: 3, pitch: 0.68, rate: 0.92, desc: 'Very deep, slow' },
+  { id: 'm5', label: 'Male 5', gender: 'male', slot: 4, pitch: 0.85, rate: 0.9, desc: 'Warm and steady' },
+];
+function currentVoiceProfile(): VoiceProfile {
+  try {
+    const id = window.localStorage.getItem('lumenx_voice_profile') || '';
+    const found = VOICE_PROFILES.find((v) => v.id === id);
+    if (found) return found;
+    const kind = window.localStorage.getItem('lumenx_voice_kind');
+    if (kind === 'male') return VOICE_PROFILES[5];
+  } catch { /* ignore */ }
+  return VOICE_PROFILES[0];
+}
+function pickProfileVoice(profile: VoiceProfile, language: LumenLanguage): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const all = window.speechSynthesis.getVoices();
   if (all.length === 0) return null;
-  let savedURI = '';
-  try { savedURI = window.localStorage.getItem('lumenx_voice_uri') || ''; } catch { savedURI = ''; }
-  if (savedURI) {
-    const saved = all.find((v) => v.voiceURI === savedURI);
-    if (saved) return saved;
-  }
   const prefix = VOICE_PREFIX[language];
   const inLang = all.filter((v) => v.lang.toLowerCase().startsWith(prefix));
-  let kind = 'female';
-  try { kind = window.localStorage.getItem('lumenx_voice_kind') || 'female'; } catch { /* ignore */ }
-  const hints = kind === 'male' ? MALE_HINTS : FEMALE_HINTS;
-  return (
-    inLang.find((v) => hints.some((h) => v.name.toLowerCase().includes(h))) ??
-    (kind === 'female' ? inLang[0] : inLang[1] ?? inLang[0]) ??
-    all[0] ??
-    null
-  );
+  const pool = inLang.length > 0 ? inLang : all;
+  const hints = profile.gender === 'female' ? FEMALE_HINTS : MALE_HINTS;
+  const other = profile.gender === 'female' ? MALE_HINTS : FEMALE_HINTS;
+  const matched = pool.filter((v) => hints.some((h) => v.name.toLowerCase().includes(h)));
+  const neutral = pool.filter((v) => !other.some((h) => v.name.toLowerCase().includes(h)));
+  const candidates = matched.length > 0 ? matched : neutral.length > 0 ? neutral : pool;
+  return candidates[profile.slot % candidates.length] ?? candidates[0] ?? null;
 }
 
 function VoicePicker({ language }: { language: LumenLanguage }) {
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [selectedURI, setSelectedURI] = useState<string>(() => {
-    try { return window.localStorage.getItem('lumenx_voice_uri') || ''; } catch { return ''; }
-  });
-  const [previewURI, setPreviewURI] = useState<string>('');
+  const [selectedId, setSelectedId] = useState<string>(() => currentVoiceProfile().id);
+  const [previewId, setPreviewId] = useState<string>('');
+  const [, setVoicesReady] = useState(0);
   useEffect(() => {
     if (!('speechSynthesis' in window)) return;
-    const load = () => setVoices(window.speechSynthesis.getVoices());
+    const load = () => setVoicesReady((n) => n + 1);
     load();
     window.speechSynthesis.addEventListener('voiceschanged', load);
     return () => window.speechSynthesis.removeEventListener('voiceschanged', load);
   }, []);
   if (!('speechSynthesis' in window)) return null;
-  const prefix = VOICE_PREFIX[language];
-  const sorted = [...voices].sort((a, b) => {
-    const am = a.lang.toLowerCase().startsWith(prefix) ? 0 : 1;
-    const bm = b.lang.toLowerCase().startsWith(prefix) ? 0 : 1;
-    return am - bm || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name);
-  });
-  const preview = (voice: SpeechSynthesisVoice) => {
-    if (previewURI === voice.voiceURI) {
+  const preview = (profile: VoiceProfile) => {
+    if (previewId === profile.id) {
       window.speechSynthesis.cancel();
-      setPreviewURI('');
+      setPreviewId('');
       return;
     }
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(VOICE_SAMPLE[language]);
-    u.voice = voice;
-    u.lang = voice.lang;
-    u.onend = () => setPreviewURI('');
-    u.onerror = () => setPreviewURI('');
-    setPreviewURI(voice.voiceURI);
-    window.speechSynthesis.speak(u);
+    const voice = pickProfileVoice(profile, language);
+    if (voice) { u.voice = voice; u.lang = voice.lang; }
+    u.pitch = profile.pitch;
+    u.rate = profile.rate;
+    u.onend = () => setPreviewId('');
+    u.onerror = () => setPreviewId('');
+    setPreviewId(profile.id);
+    window.setTimeout(() => window.speechSynthesis.speak(u), 120);
   };
-  const choose = (voice: SpeechSynthesisVoice) => {
-    setSelectedURI(voice.voiceURI);
-    try { window.localStorage.setItem('lumenx_voice_uri', voice.voiceURI); } catch { /* ignore */ }
+  const choose = (profile: VoiceProfile) => {
+    setSelectedId(profile.id);
+    try {
+      window.localStorage.setItem('lumenx_voice_profile', profile.id);
+      window.localStorage.setItem('lumenx_voice_kind', profile.gender);
+      window.localStorage.removeItem('lumenx_voice_uri');
+    } catch { /* ignore */ }
   };
+  const group = (gender: 'female' | 'male', title: string) => (
+    <div className="mt-3">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</p>
+      <div className="mt-1.5 grid grid-cols-1 gap-1.5">
+        {VOICE_PROFILES.filter((v) => v.gender === gender).map((profile) => {
+          const active = selectedId === profile.id;
+          return (
+            <div key={profile.id} className={active ? 'flex items-center gap-2 rounded-lg bg-primary/15 px-3 py-2' : 'flex items-center gap-2 rounded-lg border border-border/90 px-3 py-2'}>
+              <button type="button" onClick={() => choose(profile)} data-testid={`button-voice-profile-${profile.id}`} aria-pressed={active} className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="block truncate text-sm font-medium text-foreground">{profile.label}</span>
+                <span className="block text-[11px] text-muted-foreground">{profile.desc}</span>
+              </button>
+              <button type="button" onClick={() => preview(profile)} data-testid={`button-voice-preview-${profile.id}`} aria-label={`Preview ${profile.label}`} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                {previewId === profile.id ? <VolumeX className="h-4 w-4" strokeWidth={1.8} /> : <Volume2 className="h-4 w-4" strokeWidth={1.8} />}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
   return (
     <div className="mt-4">
-      <p className="text-sm font-medium text-foreground">Answer voice</p>
-      <p className="mt-1 text-xs leading-5 text-muted-foreground">Voices come from this device. Tap one to use it for spoken answers — preview it first.</p>
-      {sorted.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">No voices found on this device yet.</p>
-      ) : (
-        <div className="mt-2 max-h-64 space-y-1.5 overflow-y-auto pr-1">
-          {sorted.map((voice) => {
-            const gender = voiceGenderGuess(voice.name);
-            const active = selectedURI === voice.voiceURI;
-            return (
-              <div key={voice.voiceURI} className={active ? 'flex items-center gap-2 rounded-lg bg-primary/15 px-3 py-2' : 'flex items-center gap-2 rounded-lg border border-border/90 px-3 py-2'}>
-                <button type="button" onClick={() => choose(voice)} data-testid={`button-voice-pick-${voice.voiceURI}`} aria-pressed={active} className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  <span className="block truncate text-sm font-medium text-foreground">{voice.name}</span>
-                  <span className="block text-[11px] text-muted-foreground">{voice.lang}{gender ? ` • ${gender}` : ''}</span>
-                </button>
-                <button type="button" onClick={() => preview(voice)} data-testid={`button-voice-preview-${voice.voiceURI}`} aria-label={`Preview ${voice.name}`} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  {previewURI === voice.voiceURI ? <VolumeX className="h-4 w-4" strokeWidth={1.8} /> : <Volume2 className="h-4 w-4" strokeWidth={1.8} />}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <p className="text-sm font-medium text-foreground">Call voice — 10 voices</p>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">Five women and five men, each one different. Tap to use it, preview to hear it. Exact sound depends on the voices installed on this device.</p>
+      {group('female', 'Women')}
+      {group('male', 'Men')}
     </div>
   );
 }
@@ -6116,6 +6159,7 @@ function GeneralChat({
     const voice = resolveSpeakVoice(spokenLang);
     if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
     else utterance.lang = VOICE_LOCALE[spokenLang];
+    utterance.pitch = currentVoiceProfile().pitch; utterance.rate = currentVoiceProfile().rate;
     const startedAt = Date.now();
     let retried = false;
     const finishSpeak = () => {
@@ -6143,6 +6187,12 @@ function GeneralChat({
   const [callMuted, setCallMuted] = useState(false);
   const callMutedRef = useRef(false);
   const [callSpeaking, setCallSpeaking] = useState(false);
+  const callSpeakingRef = useRef(false);
+  const bargeRecognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const stopBargeListener = () => {
+    try { bargeRecognitionRef.current?.stop(); } catch { /* ignore */ }
+    bargeRecognitionRef.current = null;
+  };
   const [callNotice, setCallNotice] = useState('');
   const vadRef = useRef<{ ctx: AudioContext; timer: number } | null>(null);
   const emptyRelistenRef = useRef(0);
@@ -6167,6 +6217,48 @@ function GeneralChat({
     return (out || clean.slice(0, 300)).trim();
   };
 
+  // Barge-in: while Dabdoob is speaking in a call, the user can cut in by
+  // voice (mic recognition) or by tapping Stop / the mic. TTS stops at once
+  // and listening starts immediately.
+  const interruptCallSpeech = () => {
+    if (!callSpeakingRef.current) return;
+    callSpeakingRef.current = false;
+    stopBargeListener();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setCallSpeaking(false);
+    if (voiceModeRef.current && !callMutedRef.current) {
+      window.setTimeout(() => { if (voiceModeRef.current && !callMutedRef.current) void startRecording(); }, 200);
+    }
+  };
+  const startBargeListener = (spokenText: string) => {
+    stopBargeListener();
+    const RecognitionCtor =
+      (window as unknown as { SpeechRecognition?: new () => SpeechRecognitionLike }).SpeechRecognition ??
+      (window as unknown as { webkitSpeechRecognition?: new () => SpeechRecognitionLike }).webkitSpeechRecognition;
+    if (!RecognitionCtor) return;
+    try {
+      const recognition = new RecognitionCtor();
+      bargeRecognitionRef.current = recognition;
+      recognition.lang = VOICE_LOCALE[language];
+      recognition.interimResults = true;
+      const startedAt = Date.now();
+      const spokenNorm = spokenText.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff ]/g, ' ');
+      recognition.onresult = (event: SpeechRecognitionEventLike) => {
+        if (Date.now() - startedAt < 900) return; // ignore the first echo of our own voice
+        const transcript = (event.results?.[0]?.[0]?.transcript ?? '').trim().toLowerCase();
+        if (transcript.length < 3) return;
+        // Ignore recognition that is just hearing Dabdoob's own sentence.
+        const words = transcript.split(/\s+/).filter((w) => w.length > 2);
+        const echoWords = words.filter((w) => spokenNorm.includes(w)).length;
+        if (words.length > 0 && echoWords / words.length > 0.8) return;
+        interruptCallSpeech();
+      };
+      recognition.onend = () => { if (bargeRecognitionRef.current === recognition) bargeRecognitionRef.current = null; };
+      recognition.onerror = () => { if (bargeRecognitionRef.current === recognition) bargeRecognitionRef.current = null; };
+      recognition.start();
+    } catch { /* barge-in by voice is best-effort; tap Stop always works */ }
+  };
+
   const speakForVoiceMode = (text: string, taggedLang: LumenLanguage | undefined, onEnd: () => void) => {
     if (!('speechSynthesis' in window)) { onEnd(); return; }
     const detected = detectTextLang(text);
@@ -6183,6 +6275,7 @@ function GeneralChat({
     const voice = resolveSpeakVoice(spokenLang);
     if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
     else utterance.lang = VOICE_LOCALE[spokenLang];
+    utterance.pitch = currentVoiceProfile().pitch; utterance.rate = currentVoiceProfile().rate;
     let ended = false;
     let retriedSpeak = false;
     let speakStartedAt = Date.now();
@@ -6203,6 +6296,8 @@ function GeneralChat({
         return;
       }
       ended = true;
+      callSpeakingRef.current = false;
+      stopBargeListener();
       window.clearTimeout(watchdog);
       if (event?.error && ['synthesis-failed', 'not-allowed', 'language-unavailable', 'voice-unavailable', 'audio-busy'].includes(event.error)) {
         setCallNotice(uiText(language).voice_fail);
@@ -6211,6 +6306,8 @@ function GeneralChat({
     };
     utterance.onend = () => finish();
     utterance.onerror = (event) => finish(event as { error?: string });
+    callSpeakingRef.current = true;
+    if (!callMutedRef.current) startBargeListener(spoken);
     speakNow(utterance);
   };
 
@@ -6260,6 +6357,8 @@ function GeneralChat({
     setVoiceMode(false);
     voiceModeRef.current = false;
     setCallSpeaking(false);
+    callSpeakingRef.current = false;
+    stopBargeListener();
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     if (isRecording) {
       discardRecordingRef.current = true;
@@ -6283,16 +6382,7 @@ function GeneralChat({
 
   const handleCallMic = () => {
     if (isRecording) { stopRecording(); return; }
-    if (callSpeaking) {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      window.setTimeout(() => {
-        if (voiceModeRef.current && !callMutedRef.current && !isRecording && !isTranscribing && !isSending) {
-          setCallSpeaking(false);
-          void startRecording();
-        }
-      }, 450);
-      return;
-    }
+    if (callSpeaking) { interruptCallSpeech(); return; }
     if (isSending || isTranscribing) return;
     if (callMuted) {
       setCallMuted(false);
@@ -6318,7 +6408,7 @@ function GeneralChat({
   return (
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" style={{ backgroundImage: 'radial-gradient(ellipse 75% 340px at 50% 0%, rgba(125,228,173,0.13), transparent 70%)' }} dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-general-chat">
       <div className="relative flex flex-col items-center pt-2 text-center">
-        <img src="/dabdoob-face.png" alt="Lumen X" className="h-24 w-24 rounded-full border-2 border-primary object-cover shadow-[0_0_50px_rgba(125,228,173,0.25)]" />
+        <DabdoobImg alt="Lumen X" className="h-24 w-24 rounded-full border-2 border-primary object-cover shadow-[0_0_50px_rgba(125,228,173,0.25)]" />
         <div className="mt-4 rounded-2xl border border-white/10 bg-black/40 px-6 py-3">
           <h2 className="font-bubble text-xl font-bold leading-tight text-white">Dabdoob</h2>
           <p className="mt-1 flex items-center justify-center gap-1.5 text-xs text-white/60">
@@ -6569,7 +6659,7 @@ function GeneralChat({
         <div className="fixed inset-0 z-50 flex flex-col items-center bg-[#060807] px-5 pb-8 pt-14" style={{ backgroundImage: 'radial-gradient(ellipse 90% 55% at 50% 16%, rgba(125,228,173,0.14), transparent 62%)' }} dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="panel-voice-call">
           <div className="relative mt-4">
             {(isRecording || callSpeaking) && (<span className="absolute inset-0 animate-ping rounded-full bg-primary/25" />)}
-            <img src="/dabdoob-face.png" alt="Lumen X" className="relative h-40 w-40 rounded-full border-2 border-primary object-cover shadow-[0_0_60px_rgba(125,228,173,0.3)]" />
+            <DabdoobImg alt="Lumen X" className="relative h-40 w-40 rounded-full border-2 border-primary object-cover shadow-[0_0_60px_rgba(125,228,173,0.3)]" />
           </div>
           <div className="mt-6 rounded-2xl border border-white/10 bg-white/[.05] px-6 py-3 text-center">
             <h3 className="font-bubble text-2xl font-bold leading-tight text-white">Dabdoob</h3>
@@ -6591,6 +6681,11 @@ function GeneralChat({
           </div>
           <p className="mt-4 text-center text-sm font-semibold text-primary">{T.tagline}</p>
           <p className="mt-0.5 text-center text-xs text-white/40">{T.designed_by}</p>
+          {callSpeaking && (
+            <button type="button" onClick={interruptCallSpeech} data-testid="button-call-stop-speaking" className="mt-4 flex items-center gap-2 rounded-full bg-destructive px-6 py-3 text-sm font-bold text-destructive-foreground">
+              <VolumeX className="h-5 w-5" strokeWidth={2} /> Stop — speak now
+            </button>
+          )}
           <div className="mb-2 mt-4 flex items-center justify-center gap-6">
             <button type="button" onClick={toggleCallMute} data-testid="button-call-mute" aria-label={T.call_muted} aria-pressed={callMuted} className={callMuted ? 'grid h-14 w-14 place-items-center rounded-full bg-destructive text-destructive-foreground' : 'grid h-14 w-14 place-items-center rounded-full border border-white/15 bg-white/[.07] text-white'}>
               {callMuted ? <MicOff className="h-5 w-5" strokeWidth={1.9} /> : <Mic className="h-5 w-5" strokeWidth={1.9} />}
@@ -6635,7 +6730,7 @@ function GeneralChat({
     <article className="luminous-panel rounded-[18px] p-5 sm:p-6" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-support-chat">
 
       <div className="mb-4 flex items-center gap-2.5">
-        <img src="/dabdoob-face.png" alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
+        <DabdoobImg alt="Dabdoob" className="h-9 w-9 rounded-full border border-primary/50 object-cover" />
         <span className="font-bubble text-base font-bold text-foreground">Dabdoob</span>
       </div>
       <div className="flex items-center gap-2 text-accent">
