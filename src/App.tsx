@@ -1950,7 +1950,7 @@ function Home() {
                         <p className="text-sm font-medium text-foreground">Crystal color</p>
                         <div className="mt-2 flex flex-wrap gap-2">
                           {[
-                            { value: 'emerald', label: 'Emerald', color: '#2eb27e' },
+                            { value: 'emerald', label: 'Emerald', color: 'var(--color-primary)' },
                             { value: 'violet', label: 'Violet', color: '#8b5cf6' },
                             { value: 'ruby', label: 'Ruby', color: '#e11d48' },
                             { value: 'sapphire', label: 'Sapphire', color: '#2563eb' },
@@ -3120,9 +3120,9 @@ function QuickActions({ text, language }: { text: string; language: LumenLanguag
     try { await navigator.clipboard.writeText(value); setCopiedValue(value); window.setTimeout(() => setCopiedValue(null), 1800); } catch { setCopiedValue(null); }
   };
   const rowBase = 'flex w-full items-center gap-3 rounded-[22px] border px-4 py-3.5 text-start transition-transform active:scale-[.98]';
-  const primaryStyle = { borderColor: 'rgba(125,228,173,.65)', background: 'linear-gradient(135deg,#35c98a,#1d8f63 60%,#14684a)', boxShadow: '0 8px 28px rgba(46,178,126,.45), inset 0 1px 0 rgba(255,255,255,.35)', color: '#f2fff8' } as const;
-  const glassStyle = { borderColor: 'rgba(125,228,173,.38)', background: 'linear-gradient(150deg,rgba(46,178,126,.14),rgba(3,26,18,.72))', boxShadow: 'inset 0 1px 0 rgba(125,228,173,.22)', color: '#eafff3' } as const;
-  const iconBox = (bright: boolean) => ({ background: bright ? 'rgba(255,255,255,.18)' : 'rgba(46,178,126,.22)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,.25)' }) as const;
+  const primaryStyle = { borderColor: 'color-mix(in srgb, var(--color-accent) 65%, transparent)', background: 'linear-gradient(135deg,#35c98a,#1d8f63 60%,#14684a)', boxShadow: '0 8px 28px color-mix(in srgb, var(--color-primary) 45%, transparent), inset 0 1px 0 rgba(255,255,255,.35)', color: '#f2fff8' } as const;
+  const glassStyle = { borderColor: 'color-mix(in srgb, var(--color-accent) 38%, transparent)', background: 'linear-gradient(150deg,color-mix(in srgb, var(--color-primary) 14%, transparent),rgba(3,26,18,.72))', boxShadow: 'inset 0 1px 0 color-mix(in srgb, var(--color-accent) 22%, transparent)', color: '#eafff3' } as const;
+  const iconBox = (bright: boolean) => ({ background: bright ? 'rgba(255,255,255,.18)' : 'color-mix(in srgb, var(--color-primary) 22%, transparent)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,.25)' }) as const;
   const Row = ({ icon, label, sub, bright, testid, href, onClick }: { icon: React.ReactNode; label: string; sub: string; bright?: boolean; testid: string; href?: string; onClick?: () => void }) => {
     const inner = (<>
       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl" style={iconBox(!!bright)}>{icon}</span>
@@ -3144,10 +3144,10 @@ function QuickActions({ text, language }: { text: string; language: LumenLanguag
     <Navigation className={cls} strokeWidth={2} />;
   return (
     <div className="mt-3 overflow-hidden rounded-[28px] p-3.5" data-testid="container-quick-actions"
-      style={{ background: 'linear-gradient(165deg, rgba(46,178,126,.18), rgba(3,26,18,.94) 48%, rgba(46,178,126,.10))', border: '1px solid rgba(125,228,173,.42)', boxShadow: '0 0 34px rgba(46,178,126,.28), inset 0 1px 0 rgba(125,228,173,.30)' }}>
+      style={{ background: 'linear-gradient(165deg, color-mix(in srgb, var(--color-primary) 18%, transparent), rgba(3,26,18,.94) 48%, color-mix(in srgb, var(--color-primary) 10%, transparent))', border: '1px solid color-mix(in srgb, var(--color-accent) 42%, transparent)', boxShadow: '0 0 34px color-mix(in srgb, var(--color-primary) 28%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-accent) 30%, transparent)' }}>
       <span className="mb-3 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-black uppercase tracking-widest"
-        style={{ borderColor: 'rgba(125,228,173,.45)', background: 'rgba(2,20,14,.6)', color: '#eafff3' }}>
-        <span className="grid h-5 w-5 place-items-center rounded-md text-[#06231a]" style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)' }}>
+        style={{ borderColor: 'color-mix(in srgb, var(--color-accent) 45%, transparent)', background: 'rgba(2,20,14,.6)', color: '#eafff3' }}>
+        <span className="grid h-5 w-5 place-items-center rounded-md text-[#06231a]" style={{ background: 'linear-gradient(135deg,var(--color-accent),var(--color-primary))' }}>
           <Zap className="h-3 w-3" strokeWidth={2.6} />
         </span>
         {T.quick_actions_title}
@@ -3156,7 +3156,7 @@ function QuickActions({ text, language }: { text: string; language: LumenLanguag
         {items.map((item) => (
           <div key={item.kind + item.value} className="flex flex-col gap-2.5">
             <div className="flex items-center gap-3 rounded-[22px] border px-4 py-3" style={glassStyle}>
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[#06231a]" style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)' }}>
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[#06231a]" style={{ background: 'linear-gradient(135deg,var(--color-accent),var(--color-primary))' }}>
                 {kindIcon(item.kind, 'h-5 w-5')}
               </span>
               <span className="min-w-0 flex-1">
@@ -3176,7 +3176,7 @@ function QuickActions({ text, language }: { text: string; language: LumenLanguag
             {item.kind === 'address' && <Row bright testid="button-qa-directions" href={'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(item.value)}
               icon={<Navigation className="h-6 w-6" strokeWidth={2} />} label={T.qa_directions} sub={item.value} />}
             <Row testid="button-qa-copy" onClick={() => void copy(item.value)}
-              icon={copiedValue === item.value ? <Check className="h-6 w-6" style={{ color: '#7de4ad' }} strokeWidth={2.4} /> : <Copy className="h-6 w-6" style={{ color: '#7de4ad' }} strokeWidth={1.9} />}
+              icon={copiedValue === item.value ? <Check className="h-6 w-6" style={{ color: 'var(--color-accent)' }} strokeWidth={2.4} /> : <Copy className="h-6 w-6" style={{ color: 'var(--color-accent)' }} strokeWidth={1.9} />}
               label={copiedValue === item.value ? T.qa_copied : T.qa_copy} sub={item.value} />
           </div>
         ))}
@@ -3186,7 +3186,7 @@ function QuickActions({ text, language }: { text: string; language: LumenLanguag
 }
 
 // ---- Your Flashcards: flip cards, 3-question quiz, 1/3/7-day review ----
-// Emerald glass to match the approved preview: body #2eb27e, glint #7de4ad.
+// Emerald glass to match the approved preview: body var(--color-primary), glint var(--color-accent).
 const FLASHCARDS_KEY = 'lumenx_flashcards_v1';
 interface SavedDeck { id: number; title: string; flashcards: LumenFlashcard[]; quiz: LumenQuizQuestion[]; dueAt: number; }
 function loadSavedDecks(): SavedDeck[] {
@@ -3201,9 +3201,9 @@ function saveDeckForReview(deck: LumenFlashcardDeck, days: number) {
   try { window.localStorage.setItem(FLASHCARDS_KEY, JSON.stringify(decks.slice(-30))); } catch { /* storage full: deck still usable now */ }
 }
 const emeraldGlass: React.CSSProperties = {
-  background: 'linear-gradient(150deg, rgba(46,178,126,.16), rgba(46,178,126,.05) 55%, rgba(125,228,173,.10))',
-  border: '1px solid rgba(125,228,173,.38)',
-  boxShadow: '0 0 24px rgba(46,178,126,.22), inset 0 1px 0 rgba(125,228,173,.25)',
+  background: 'linear-gradient(150deg, color-mix(in srgb, var(--color-primary) 16%, transparent), color-mix(in srgb, var(--color-primary) 5%, transparent) 55%, color-mix(in srgb, var(--color-accent) 10%, transparent))',
+  border: '1px solid color-mix(in srgb, var(--color-accent) 38%, transparent)',
+  boxShadow: '0 0 24px color-mix(in srgb, var(--color-primary) 22%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-accent) 25%, transparent)',
 };
 function DeckView({ deck, language }: { deck: LumenFlashcardDeck; language: LumenLanguage }) {
   const T = uiText(language);
@@ -3227,27 +3227,27 @@ function DeckView({ deck, language }: { deck: LumenFlashcardDeck; language: Lume
   ];
   return (
     <div className="overflow-hidden rounded-[28px] p-4" data-testid="container-flashcards-deck"
-      style={{ background: 'linear-gradient(165deg, rgba(46,178,126,.20), rgba(3,26,18,.92) 45%, rgba(46,178,126,.10))', border: '1px solid rgba(125,228,173,.42)', boxShadow: '0 0 34px rgba(46,178,126,.28), inset 0 1px 0 rgba(125,228,173,.30)' }}>
+      style={{ background: 'linear-gradient(165deg, color-mix(in srgb, var(--color-primary) 20%, transparent), rgba(3,26,18,.92) 45%, color-mix(in srgb, var(--color-primary) 10%, transparent))', border: '1px solid color-mix(in srgb, var(--color-accent) 42%, transparent)', boxShadow: '0 0 34px color-mix(in srgb, var(--color-primary) 28%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-accent) 30%, transparent)' }}>
       <div className="mb-3 flex items-center gap-3">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[#06231a]" style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', boxShadow: '0 4px 18px rgba(46,178,126,.5)' }}>
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[#06231a]" style={{ background: 'linear-gradient(135deg,var(--color-accent),var(--color-primary))', boxShadow: '0 4px 18px color-mix(in srgb, var(--color-primary) 50%, transparent)' }}>
           <Layers className="h-5 w-5" strokeWidth={2.2} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-base font-black text-foreground">{T.flashcards_title}</p>
-          {deck.title && <p className="truncate text-xs font-semibold" style={{ color: '#7de4ad' }} dir="auto">{deck.title}</p>}
+          {deck.title && <p className="truncate text-xs font-semibold" style={{ color: 'var(--color-accent)' }} dir="auto">{deck.title}</p>}
         </div>
-        <span className="shrink-0 rounded-full px-3 py-1.5 text-[11px] font-black text-[#06231a]" style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)' }}>
+        <span className="shrink-0 rounded-full px-3 py-1.5 text-[11px] font-black text-[#06231a]" style={{ background: 'linear-gradient(135deg,var(--color-accent),var(--color-primary))' }}>
           {dueToday} {T.flashcards_due_today}
         </span>
       </div>
 
-      <div className="mb-4 flex rounded-full border p-1" style={{ borderColor: 'rgba(125,228,173,.35)', background: 'rgba(2,20,14,.55)' }} role="tablist" aria-label={T.flashcards_title}>
+      <div className="mb-4 flex rounded-full border p-1" style={{ borderColor: 'color-mix(in srgb, var(--color-accent) 35%, transparent)', background: 'rgba(2,20,14,.55)' }} role="tablist" aria-label={T.flashcards_title}>
         {tabs.map(({ key, label, icon: Icon }) => {
           const active = tab === key;
           return (
             <button key={key} type="button" role="tab" aria-selected={active} onClick={() => setTab(key)} data-testid={`button-flashcards-tab-${key}`}
               className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition-all active:scale-[.98]"
-              style={active ? { background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', color: '#06231a', boxShadow: '0 4px 18px rgba(46,178,126,.5)' } : { color: '#7de4ad' }}>
+              style={active ? { background: 'linear-gradient(135deg,var(--color-accent),var(--color-primary))', color: '#06231a', boxShadow: '0 4px 18px color-mix(in srgb, var(--color-primary) 50%, transparent)' } : { color: 'var(--color-accent)' }}>
               <Icon className="h-4 w-4" strokeWidth={2.1} />{label}
             </button>
           );
@@ -3259,27 +3259,27 @@ function DeckView({ deck, language }: { deck: LumenFlashcardDeck; language: Lume
           <div className="mb-3 rounded-2xl p-3.5" style={emeraldGlass}>
             <div className="flex items-center justify-between gap-2">
               <p className="min-w-0 truncate text-sm font-black text-foreground" dir="auto">{deck.title || T.flashcards_title}</p>
-              <span className="shrink-0 text-xs font-bold" style={{ color: '#7de4ad' }}>{knownCount}/{deck.flashcards.length}</span>
+              <span className="shrink-0 text-xs font-bold" style={{ color: 'var(--color-accent)' }}>{knownCount}/{deck.flashcards.length}</span>
             </div>
             <p className="mt-0.5 text-xs font-semibold text-muted-foreground">{deck.flashcards.length} {T.flashcards_tab} • {dueToday} {T.flashcards_due_today}</p>
-            <div className="mt-2.5 h-2 overflow-hidden rounded-full" style={{ background: 'rgba(125,228,173,.18)' }}>
-              <div className="h-full rounded-full transition-all duration-500" style={{ width: `${deck.flashcards.length ? (knownCount / deck.flashcards.length) * 100 : 0}%`, background: 'linear-gradient(90deg,#2eb27e,#7de4ad)' }} />
+            <div className="mt-2.5 h-2 overflow-hidden rounded-full" style={{ background: 'color-mix(in srgb, var(--color-accent) 18%, transparent)' }}>
+              <div className="h-full rounded-full transition-all duration-500" style={{ width: `${deck.flashcards.length ? (knownCount / deck.flashcards.length) * 100 : 0}%`, background: 'linear-gradient(90deg,var(--color-primary),var(--color-accent))' }} />
             </div>
           </div>
 
           <div style={{ perspective: '1000px' }}>
             <button type="button" onClick={() => setFlipped((f) => !f)} data-testid="button-flashcard-flip" aria-label={T.flashcards_tap_reveal}
               className="relative block min-h-[230px] w-full text-left transition-transform duration-500" style={{ transformStyle: 'preserve-3d', transform: flipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }}>
-              <span className="absolute inset-0 flex flex-col rounded-[24px] px-5 py-5" style={{ ...emeraldGlass, backfaceVisibility: 'hidden', background: 'linear-gradient(155deg, rgba(46,178,126,.34), rgba(46,178,126,.10) 60%, rgba(125,228,173,.16))' }}>
-                <span className="flex items-center justify-between text-[11px] font-black tracking-widest" style={{ color: '#7de4ad' }}>
+              <span className="absolute inset-0 flex flex-col rounded-[24px] px-5 py-5" style={{ ...emeraldGlass, backfaceVisibility: 'hidden', background: 'linear-gradient(155deg, color-mix(in srgb, var(--color-primary) 34%, transparent), color-mix(in srgb, var(--color-primary) 10%, transparent) 60%, color-mix(in srgb, var(--color-accent) 16%, transparent))' }}>
+                <span className="flex items-center justify-between text-[11px] font-black tracking-widest" style={{ color: 'var(--color-accent)' }}>
                   <span>{T.flashcard_card.toUpperCase()}&nbsp;&nbsp;{String(index + 1).padStart(2, '0')} / {String(deck.flashcards.length).padStart(2, '0')}</span>
                   <Bookmark className="h-4 w-4" strokeWidth={2} />
                 </span>
                 <span className="flex flex-1 items-center justify-center text-center text-xl font-bold leading-8 text-foreground" dir="auto">{card.q}</span>
                 <span className="flex items-center justify-center gap-1.5 text-xs font-semibold text-muted-foreground"><Repeat className="h-3.5 w-3.5" strokeWidth={2} />{T.flashcards_tap_reveal}</span>
               </span>
-              <span className="absolute inset-0 flex flex-col rounded-[24px] px-5 py-5" style={{ ...emeraldGlass, backfaceVisibility: 'hidden', transform: 'rotateY(180deg)', background: 'linear-gradient(155deg, rgba(125,228,173,.30), rgba(46,178,126,.12) 60%, rgba(46,178,126,.20))' }}>
-                <span className="flex items-center justify-between text-[11px] font-black tracking-widest" style={{ color: '#7de4ad' }}>
+              <span className="absolute inset-0 flex flex-col rounded-[24px] px-5 py-5" style={{ ...emeraldGlass, backfaceVisibility: 'hidden', transform: 'rotateY(180deg)', background: 'linear-gradient(155deg, color-mix(in srgb, var(--color-accent) 30%, transparent), color-mix(in srgb, var(--color-primary) 12%, transparent) 60%, color-mix(in srgb, var(--color-primary) 20%, transparent))' }}>
+                <span className="flex items-center justify-between text-[11px] font-black tracking-widest" style={{ color: 'var(--color-accent)' }}>
                   <span>{T.flashcard_card.toUpperCase()}&nbsp;&nbsp;{String(index + 1).padStart(2, '0')} / {String(deck.flashcards.length).padStart(2, '0')}</span>
                   <Check className="h-4 w-4" strokeWidth={2.4} />
                 </span>
@@ -3297,24 +3297,24 @@ function DeckView({ deck, language }: { deck: LumenFlashcardDeck; language: Lume
             </button>
             <button type="button" onClick={() => mark(true)} data-testid="button-flashcard-know"
               className="flex h-12 items-center justify-center gap-1.5 rounded-2xl text-sm font-black text-[#06231a] transition-all active:scale-95"
-              style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', boxShadow: '0 4px 18px rgba(46,178,126,.5)' }}>
+              style={{ background: 'linear-gradient(135deg,var(--color-accent),var(--color-primary))', boxShadow: '0 4px 18px color-mix(in srgb, var(--color-primary) 50%, transparent)' }}>
               <Check className="h-4 w-4" strokeWidth={2.8} />{T.flashcards_know}
             </button>
             <button type="button" onClick={() => setTab('review')} data-testid="button-flashcard-review"
               className="flex h-12 items-center justify-center gap-1.5 rounded-2xl text-sm font-bold transition-all active:scale-95"
-              style={{ ...emeraldGlass, color: '#7de4ad' }}>
+              style={{ ...emeraldGlass, color: 'var(--color-accent)' }}>
               <Clock3 className="h-4 w-4" strokeWidth={2.2} />{T.flashcards_review}
             </button>
           </div>
 
           <div className="mt-3 flex items-center justify-between">
-            <button type="button" onClick={() => move(index - 1)} disabled={index === 0} aria-label="Previous card" data-testid="button-flashcard-prev" className="grid h-9 w-9 place-items-center rounded-full border disabled:opacity-35" style={{ borderColor: 'rgba(125,228,173,.4)', color: '#7de4ad' }}><ChevronLeft className="h-5 w-5" strokeWidth={2} /></button>
+            <button type="button" onClick={() => move(index - 1)} disabled={index === 0} aria-label="Previous card" data-testid="button-flashcard-prev" className="grid h-9 w-9 place-items-center rounded-full border disabled:opacity-35" style={{ borderColor: 'color-mix(in srgb, var(--color-accent) 40%, transparent)', color: 'var(--color-accent)' }}><ChevronLeft className="h-5 w-5" strokeWidth={2} /></button>
             <div className="flex justify-center gap-1.5">
               {deck.flashcards.map((_, i) => (
-                <span key={i} className="h-1.5 rounded-full transition-all" style={{ width: i === index ? 18 : 6, background: known[i] ? '#7de4ad' : i === index ? '#2eb27e' : 'rgba(125,228,173,.3)' }} />
+                <span key={i} className="h-1.5 rounded-full transition-all" style={{ width: i === index ? 18 : 6, background: known[i] ? 'var(--color-accent)' : i === index ? 'var(--color-primary)' : 'color-mix(in srgb, var(--color-accent) 30%, transparent)' }} />
               ))}
             </div>
-            <button type="button" onClick={() => move(index + 1)} disabled={index >= deck.flashcards.length - 1} aria-label="Next card" data-testid="button-flashcard-next" className="grid h-9 w-9 place-items-center rounded-full border disabled:opacity-35" style={{ borderColor: 'rgba(125,228,173,.4)', color: '#7de4ad' }}><ChevronRight className="h-5 w-5" strokeWidth={2} /></button>
+            <button type="button" onClick={() => move(index + 1)} disabled={index >= deck.flashcards.length - 1} aria-label="Next card" data-testid="button-flashcard-next" className="grid h-9 w-9 place-items-center rounded-full border disabled:opacity-35" style={{ borderColor: 'color-mix(in srgb, var(--color-accent) 40%, transparent)', color: 'var(--color-accent)' }}><ChevronRight className="h-5 w-5" strokeWidth={2} /></button>
           </div>
         </div>
       )}
@@ -3323,8 +3323,8 @@ function DeckView({ deck, language }: { deck: LumenFlashcardDeck; language: Lume
         deck.quiz.length > 0 ? (
           <div>
             <div className="mb-3 flex items-center justify-between">
-              <span className="flex items-center gap-2 text-sm font-bold text-foreground"><CircleHelp className="h-4 w-4" style={{ color: '#7de4ad' }} strokeWidth={1.9} />{T.flashcards_quiz}</span>
-              {answered === deck.quiz.length && <span className="rounded-full px-3 py-1 text-xs font-black text-[#06231a]" style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)' }}>{T.flashcards_score}: {score} / {deck.quiz.length}</span>}
+              <span className="flex items-center gap-2 text-sm font-bold text-foreground"><CircleHelp className="h-4 w-4" style={{ color: 'var(--color-accent)' }} strokeWidth={1.9} />{T.flashcards_quiz}</span>
+              {answered === deck.quiz.length && <span className="rounded-full px-3 py-1 text-xs font-black text-[#06231a]" style={{ background: 'linear-gradient(135deg,var(--color-accent),var(--color-primary))' }}>{T.flashcards_score}: {score} / {deck.quiz.length}</span>}
             </div>
             <div className="space-y-4">
               {deck.quiz.map((q, qi) => (
@@ -3338,10 +3338,10 @@ function DeckView({ deck, language }: { deck: LumenFlashcardDeck; language: Lume
                       return (
                         <button key={oi} type="button" disabled={revealed} onClick={() => setAnswers((a) => ({ ...a, [qi]: oi }))} data-testid={`button-quiz-${qi}-${oi}`}
                           className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left transition-all active:scale-[.99]"
-                          style={revealed && correct ? { ...emeraldGlass, border: '1px solid #7de4ad' } : revealed && chosen ? { background: 'rgba(220,60,60,.12)', border: '1px solid rgba(220,60,60,.55)' } : { background: 'rgba(46,178,126,.05)', border: '1px solid rgba(125,228,173,.22)' }}>
-                          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-black text-[#06231a]" style={{ background: revealed && correct ? '#7de4ad' : 'rgba(125,228,173,.35)' }}>{'ABC'[oi]}</span>
+                          style={revealed && correct ? { ...emeraldGlass, border: '1px solid var(--color-accent)' } : revealed && chosen ? { background: 'rgba(220,60,60,.12)', border: '1px solid rgba(220,60,60,.55)' } : { background: 'color-mix(in srgb, var(--color-primary) 5%, transparent)', border: '1px solid color-mix(in srgb, var(--color-accent) 22%, transparent)' }}>
+                          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-black text-[#06231a]" style={{ background: revealed && correct ? 'var(--color-accent)' : 'color-mix(in srgb, var(--color-accent) 35%, transparent)' }}>{'ABC'[oi]}</span>
                           <span className="flex-1 text-sm leading-6 text-foreground" dir="auto">{option}</span>
-                          {revealed && correct && <Check className="h-5 w-5 shrink-0" style={{ color: '#7de4ad' }} strokeWidth={2.6} />}
+                          {revealed && correct && <Check className="h-5 w-5 shrink-0" style={{ color: 'var(--color-accent)' }} strokeWidth={2.6} />}
                           {revealed && chosen && !correct && <X className="h-5 w-5 shrink-0 text-red-400" strokeWidth={2.6} />}
                         </button>
                       );
@@ -3356,17 +3356,17 @@ function DeckView({ deck, language }: { deck: LumenFlashcardDeck; language: Lume
 
       {tab === 'review' && (
         <div>
-          <span className="mb-2.5 flex items-center gap-2 text-sm font-bold text-foreground"><Clock3 className="h-4 w-4" style={{ color: '#7de4ad' }} strokeWidth={1.9} />{T.flashcards_review}</span>
+          <span className="mb-2.5 flex items-center gap-2 text-sm font-bold text-foreground"><Clock3 className="h-4 w-4" style={{ color: 'var(--color-accent)' }} strokeWidth={1.9} />{T.flashcards_review}</span>
           <div className="grid grid-cols-3 gap-2.5">
             {[1, 3, 7].map((days) => (
               <button key={days} type="button" onClick={() => { saveDeckForReview(deck, days); setSavedDays(days); }} data-testid={`button-review-${days}d`}
                 className="rounded-2xl py-3.5 text-lg font-black transition-all active:scale-95"
-                style={savedDays === days ? { background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', color: '#06231a', boxShadow: '0 4px 18px rgba(46,178,126,.45)' } : { ...emeraldGlass, color: '#7de4ad' }}>
+                style={savedDays === days ? { background: 'linear-gradient(135deg,var(--color-accent),var(--color-primary))', color: '#06231a', boxShadow: '0 4px 18px color-mix(in srgb, var(--color-primary) 45%, transparent)' } : { ...emeraldGlass, color: 'var(--color-accent)' }}>
                 {days}d
               </button>
             ))}
           </div>
-          {savedDays !== null && <p className="mt-2 text-center text-xs font-semibold" style={{ color: '#7de4ad' }}>{T.flashcards_saved.replace('{d}', String(savedDays))}</p>}
+          {savedDays !== null && <p className="mt-2 text-center text-xs font-semibold" style={{ color: 'var(--color-accent)' }}>{T.flashcards_saved.replace('{d}', String(savedDays))}</p>}
           <p className="mt-3 text-center text-xs font-semibold text-muted-foreground">{dueToday} {T.flashcards_due_today}</p>
         </div>
       )}
@@ -3405,24 +3405,24 @@ function LevelSection({ source, language }: { source: string; language: LumenLan
   const idx = options.findIndex((o) => o.key === pending);
   return (
     <div className="mt-4" data-testid="container-level-section">
-      <div className="relative overflow-hidden rounded-[26px] p-5" style={{ ...emeraldGlass, background: 'linear-gradient(160deg, rgba(4,32,24,.96), rgba(6,48,36,.92) 55%, rgba(10,70,50,.88))' }}>
+      <div className="relative overflow-hidden rounded-[26px] p-5" style={{ ...emeraldGlass, background: 'linear-gradient(160deg, color-mix(in srgb, var(--color-primary) 22%, #000), color-mix(in srgb, var(--color-primary) 34%, #000) 55%, color-mix(in srgb, var(--color-primary) 48%, #000))' }}>
         <svg aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-16 h-44 w-full opacity-70" viewBox="0 0 400 180" preserveAspectRatio="none">
           {[0,1,2,3,4,5].map((i) => (
-            <path key={i} d={`M0 ${70+i*14} C 90 ${20+i*10}, 170 ${130-i*6}, 260 ${70+i*8} S 370 ${40+i*10}, 400 ${80+i*8}`} fill="none" stroke={i===2?'#7de4ad':'rgba(125,228,173,.35)'} strokeWidth={i===2?2:1} />
+            <path key={i} d={`M0 ${70+i*14} C 90 ${20+i*10}, 170 ${130-i*6}, 260 ${70+i*8} S 370 ${40+i*10}, 400 ${80+i*8}`} fill="none" stroke={i===2?'var(--color-accent)':'color-mix(in srgb, var(--color-accent) 35%, transparent)'} strokeWidth={i===2?2:1} />
           ))}
-          <circle cx="300" cy="62" r="34" fill="rgba(125,228,173,.20)" />
+          <circle cx="300" cy="62" r="34" fill="color-mix(in srgb, var(--color-accent) 20%, transparent)" />
         </svg>
         <div className="relative">
-          <p className="text-[11px] font-black uppercase tracking-[.22em]" style={{ color: '#7de4ad' }}>{T.level_current}</p>
-          <h3 className="mt-1 text-4xl font-black text-white">{cur.label}<span style={{ color: '#7de4ad' }}>.</span></h3>
+          <p className="text-[11px] font-black uppercase tracking-[.22em]" style={{ color: 'var(--color-accent)' }}>{T.level_current}</p>
+          <h3 className="mt-1 text-4xl font-black text-white">{cur.label}<span style={{ color: 'var(--color-accent)' }}>.</span></h3>
           <p className="mt-1 max-w-[240px] text-sm leading-5 text-white/75">{cur.desc}</p>
-          <div className="mt-24 flex rounded-full border p-1" style={{ borderColor: 'rgba(125,228,173,.4)', background: 'rgba(2,20,14,.65)' }} role="group" aria-label={T.level_title}>
+          <div className="mt-24 flex rounded-full border p-1" style={{ borderColor: 'color-mix(in srgb, var(--color-accent) 40%, transparent)', background: 'rgba(0,0,0,.65)' }} role="group" aria-label={T.level_title}>
             {options.map((o) => {
               const active = pending === o.key;
               return (
                 <button key={o.key} type="button" disabled={busy} onClick={() => setPending(o.key)} data-testid={`button-level-${o.key}`} aria-pressed={active}
                   className="flex h-11 flex-1 items-center justify-center rounded-full text-sm font-bold transition-all active:scale-[.98] disabled:opacity-60"
-                  style={active ? { background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', color: '#06231a', boxShadow: '0 4px 18px rgba(46,178,126,.55)' } : { color: '#d7f5e6' }}>
+                  style={active ? { background: 'linear-gradient(135deg,var(--color-accent),var(--color-primary))', color: '#06231a', boxShadow: '0 4px 18px color-mix(in srgb, var(--color-primary) 55%, transparent)' } : { color: '#f2f3ec' }}>
                   {o.label}
                 </button>
               );
@@ -3433,12 +3433,12 @@ function LevelSection({ source, language }: { source: string; language: LumenLan
             <input type="range" min={0} max={2} step={1} value={idx} disabled={busy} aria-label={T.level_title}
               onChange={(e) => setPending(options[Number(e.target.value)].key)}
               className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full"
-              style={{ background: `linear-gradient(90deg,#7de4ad ${(idx/2)*100}%, rgba(125,228,173,.25) ${(idx/2)*100}%)`, accentColor: '#7de4ad' }} />
+              style={{ background: `linear-gradient(90deg,var(--color-accent) ${(idx/2)*100}%, color-mix(in srgb, var(--color-accent) 25%, transparent) ${(idx/2)*100}%)`, accentColor: 'var(--color-accent)' }} />
             <span>{T.level_more}</span>
           </div>
           <div className="mt-4 grid grid-cols-3 gap-2">
             {[{k:T.level_focus,v:cur.focus},{k:T.level_calm,v:cur.calm},{k:T.level_depth,v:cur.depth}].map((c) => (
-              <div key={c.k} className="rounded-2xl border px-3 py-2.5 text-center" style={{ borderColor: 'rgba(125,228,173,.30)', background: 'rgba(46,178,126,.10)' }}>
+              <div key={c.k} className="rounded-2xl border px-3 py-2.5 text-center" style={{ borderColor: 'color-mix(in srgb, var(--color-accent) 30%, transparent)', background: 'color-mix(in srgb, var(--color-primary) 10%, transparent)' }}>
                 <p className="text-[11px] font-bold text-white/65">{c.k}</p>
                 <p className="text-sm font-black text-white">{c.v}</p>
               </div>
@@ -3446,7 +3446,7 @@ function LevelSection({ source, language }: { source: string; language: LumenLan
           </div>
           <button type="button" disabled={busy} onClick={() => void choose(pending)} data-testid="button-level-continue"
             className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full text-base font-black transition-all active:scale-[.99] disabled:opacity-60"
-            style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', color: '#06231a', boxShadow: '0 6px 22px rgba(46,178,126,.5)' }}>
+            style={{ background: 'linear-gradient(135deg,var(--color-accent),var(--color-primary))', color: '#06231a', boxShadow: '0 6px 22px color-mix(in srgb, var(--color-primary) 50%, transparent)' }}>
             {busy ? T.level_rewriting : T.level_continue} <ArrowRight className="h-4 w-4 rtl:rotate-180" />
           </button>
           <p className="mt-2 text-center text-[11px] text-white/50">{T.level_title} · {level === pending ? cur.label : options.find((o)=>o.key===level)?.label}</p>
@@ -3476,13 +3476,13 @@ function FlashcardsSection({ source, language }: { source: string; language: Lum
   return (
     <div className="mt-5 border-t border-border/70 pt-4" data-testid="container-flashcards-section">
       <div className="mb-3 flex items-center gap-2">
-        <Layers className="h-4 w-4" style={{ color: '#7de4ad' }} strokeWidth={1.9} />
+        <Layers className="h-4 w-4" style={{ color: 'var(--color-accent)' }} strokeWidth={1.9} />
         <h3 className="text-sm font-black text-foreground">{T.flashcards_title}</h3>
       </div>
       {!deck && (
         <button type="button" onClick={() => void make()} disabled={busy} data-testid="button-flashcards-make"
           className="flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-bold text-[#06231a] transition-all active:scale-[.98] disabled:opacity-60"
-          style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)', boxShadow: '0 4px 18px rgba(46,178,126,.4)' }}>
+          style={{ background: 'linear-gradient(135deg,var(--color-accent),var(--color-primary))', boxShadow: '0 4px 18px color-mix(in srgb, var(--color-primary) 40%, transparent)' }}>
           {busy ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#06231a]/30 border-t-[#06231a]" /> : <Layers className="h-4 w-4" strokeWidth={2.2} />}
           {busy ? T.flashcards_making : T.flashcards_make}
         </button>
@@ -3501,11 +3501,11 @@ function FlashcardsDue({ language }: { language: LumenLanguage }) {
   if (due.length === 0) return null;
   return (
     <div className="mt-4 rounded-2xl p-4" style={emeraldGlass} data-testid="container-flashcards-due">
-      <p className="mb-2.5 flex items-center gap-2 text-sm font-black text-foreground"><Clock3 className="h-4 w-4" style={{ color: '#7de4ad' }} strokeWidth={2} />{T.flashcards_due}</p>
+      <p className="mb-2.5 flex items-center gap-2 text-sm font-black text-foreground"><Clock3 className="h-4 w-4" style={{ color: 'var(--color-accent)' }} strokeWidth={2} />{T.flashcards_due}</p>
       <div className="flex flex-wrap gap-2">
         {due.map((d) => (
           <button key={d.id} type="button" onClick={() => setOpen(open?.id === d.id ? null : d)} data-testid={`button-due-deck-${d.id}`}
-            className="rounded-full px-4 py-2 text-xs font-bold text-[#06231a]" style={{ background: 'linear-gradient(135deg,#7de4ad,#2eb27e)' }} dir="auto">
+            className="rounded-full px-4 py-2 text-xs font-bold text-[#06231a]" style={{ background: 'linear-gradient(135deg,var(--color-accent),var(--color-primary))' }} dir="auto">
             {d.title || T.flashcards_title}
           </button>
         ))}
@@ -3590,17 +3590,17 @@ function PrivacyBlurButton({ src, onApply, language }: { src: string; onApply: (
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} data-testid="button-privacy-blur" className="mt-2 flex items-center gap-2 rounded-lg border border-[#2eb27e]/50 bg-[#2eb27e]/10 px-3 py-2 text-xs font-semibold text-foreground shadow-[0_0_18px_rgba(46,178,126,.25)] transition-colors hover:bg-[#2eb27e]/20">
-        <Eye className="h-4 w-4 text-[#7de4ad]" strokeWidth={1.8} />
+      <button type="button" onClick={() => setOpen(true)} data-testid="button-privacy-blur" className="mt-2 flex items-center gap-2 rounded-lg border border-[var(--color-primary)]/50 bg-[var(--color-primary)]/10 px-3 py-2 text-xs font-semibold text-foreground shadow-[0_0_18px_rgba(46,178,126,.25)] transition-colors hover:bg-[var(--color-primary)]/20">
+        <Eye className="h-4 w-4 text-[var(--color-accent)]" strokeWidth={1.8} />
         {T.pb_open}
       </button>
       {open && (
         <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/85 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-label={T.pb_title}>
-          <div className="w-full max-w-lg rounded-[24px] border border-[#2eb27e]/40 bg-[#04120b]/95 p-4 shadow-[0_0_60px_rgba(46,178,126,.35)]" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'}>
+          <div className="w-full max-w-lg rounded-[24px] border border-[var(--color-primary)]/40 bg-[#04120b]/95 p-4 shadow-[0_0_60px_rgba(46,178,126,.35)]" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'}>
             <div className="flex items-center justify-between gap-3">
               <button type="button" onClick={undo} disabled={!canUndo} className="text-sm font-semibold text-foreground disabled:opacity-40" data-testid="button-blur-undo">{T.pb_undo}</button>
-              <h3 className="flex items-center gap-1.5 text-sm font-bold text-foreground">{T.pb_title}<Eye className="h-4 w-4 text-[#7de4ad]" /></h3>
-              <button type="button" data-testid="button-blur-done" onClick={() => { const c = canvasRef.current; if (c) onApply(c.toDataURL('image/jpeg', 0.92)); setOpen(false); }} className="rounded-full bg-gradient-to-r from-[#2eb27e] to-[#7de4ad] px-4 py-1.5 text-xs font-bold text-black shadow-[0_0_20px_rgba(125,228,173,.5)]">{T.pb_done}</button>
+              <h3 className="flex items-center gap-1.5 text-sm font-bold text-foreground">{T.pb_title}<Eye className="h-4 w-4 text-[var(--color-accent)]" /></h3>
+              <button type="button" data-testid="button-blur-done" onClick={() => { const c = canvasRef.current; if (c) onApply(c.toDataURL('image/jpeg', 0.92)); setOpen(false); }} className="rounded-full bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-accent)] px-4 py-1.5 text-xs font-bold text-black shadow-[0_0_20px_rgba(125,228,173,.5)]">{T.pb_done}</button>
             </div>
             <p className="mt-2 text-center text-xs leading-5 text-muted-foreground">{T.pb_hint}</p>
             <div className="relative mt-3">
@@ -3619,19 +3619,19 @@ function PrivacyBlurButton({ src, onApply, language }: { src: string; onApply: (
             </div>
             <div className="mt-4 flex items-center justify-center gap-6">
               {([['brush', Paintbrush], ['pixel', LayoutGrid], ['eraser', Eraser], ['face', ScanFace]] as const).map(([name, Icon]) => (
-                <button key={name} type="button" onClick={() => setTool(name)} data-testid={`button-blur-tool-${name}`} className={tool === name ? 'flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#2eb27e] to-[#7de4ad] text-black shadow-[0_0_22px_rgba(46,178,126,.6)]' : 'flex h-11 w-11 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-white/10'}>
+                <button key={name} type="button" onClick={() => setTool(name)} data-testid={`button-blur-tool-${name}`} className={tool === name ? 'flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-accent)] text-black shadow-[0_0_22px_rgba(46,178,126,.6)]' : 'flex h-11 w-11 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-white/10'}>
                   <Icon className="h-5 w-5" strokeWidth={1.8} />
                 </button>
               ))}
             </div>
             <div className="mt-4 flex items-center gap-3">
               <span className="text-xs font-semibold text-foreground">{T.pb_intensity}</span>
-              <input type="range" min={24} max={160} value={brush} onChange={(e) => setBrush(Number(e.target.value))} className="flex-1 accent-[#2eb27e]" data-testid="input-blur-brush" />
-              <span className="w-10 text-end text-xs font-bold text-[#7de4ad]">{intensity}%</span>
+              <input type="range" min={24} max={160} value={brush} onChange={(e) => setBrush(Number(e.target.value))} className="flex-1 accent-[var(--color-primary)]" data-testid="input-blur-brush" />
+              <span className="w-10 text-end text-xs font-bold text-[var(--color-accent)]">{intensity}%</span>
             </div>
             <div className="mt-4 flex gap-3">
-              <button type="button" onClick={reset} data-testid="button-blur-reset" className="h-11 flex-1 rounded-xl border border-[#2eb27e]/40 text-sm font-semibold text-foreground transition-colors hover:bg-white/5">{T.pb_reset}</button>
-              <button type="button" data-testid="button-blur-apply" onClick={() => { const c = canvasRef.current; if (c) onApply(c.toDataURL('image/jpeg', 0.92)); setOpen(false); }} className="h-11 flex-1 rounded-xl bg-gradient-to-r from-[#2eb27e] to-[#7de4ad] text-sm font-bold text-black shadow-[0_0_26px_rgba(46,178,126,.55)]">{T.pb_apply}</button>
+              <button type="button" onClick={reset} data-testid="button-blur-reset" className="h-11 flex-1 rounded-xl border border-[var(--color-primary)]/40 text-sm font-semibold text-foreground transition-colors hover:bg-white/5">{T.pb_reset}</button>
+              <button type="button" data-testid="button-blur-apply" onClick={() => { const c = canvasRef.current; if (c) onApply(c.toDataURL('image/jpeg', 0.92)); setOpen(false); }} className="h-11 flex-1 rounded-xl bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-accent)] text-sm font-bold text-black shadow-[0_0_26px_rgba(46,178,126,.55)]">{T.pb_apply}</button>
             </div>
             <button type="button" onClick={() => setOpen(false)} className="mt-3 w-full text-center text-xs font-semibold text-muted-foreground" data-testid="button-blur-cancel-top">{T.pb_cancel}</button>
           </div>
@@ -4091,16 +4091,16 @@ function DatesDoor({ language, onChange, onHome, onSettings }: { language: Lumen
   };
 
   return (
-    <article className="overflow-hidden rounded-[22px] border border-[#2eb27e]/25 bg-[#03130c] p-4 shadow-[0_18px_50px_rgba(0,0,0,.45)] sm:p-5" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-dates-door">
+    <article className="overflow-hidden rounded-[22px] border border-[var(--color-primary)]/25 bg-[#03130c] p-4 shadow-[0_18px_50px_rgba(0,0,0,.45)] sm:p-5" dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-dates-door">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-[26px] font-extrabold leading-none text-white">{T.dates_title}</h2>
-            <span className="rounded-full bg-[#2eb27e]/25 px-2.5 py-1 text-[11px] font-bold text-[#7de4ad]">{T.dates_upcoming.replace('{n}', String(upcoming.length))}</span>
+            <span className="rounded-full bg-[var(--color-primary)]/25 px-2.5 py-1 text-[11px] font-bold text-[var(--color-accent)]">{T.dates_upcoming.replace('{n}', String(upcoming.length))}</span>
           </div>
           <p className="mt-2 flex items-center gap-1.5 text-xs text-white/55"><CalendarDays className="h-3.5 w-3.5" strokeWidth={1.8} />{fmt(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         </div>
-        <DabdoobImg alt="Dabdoob" className="h-11 w-11 shrink-0 rounded-full border-2 border-[#2eb27e]/60 object-cover" />
+        <DabdoobImg alt="Dabdoob" className="h-11 w-11 shrink-0 rounded-full border-2 border-[var(--color-primary)]/60 object-cover" />
       </div>
 
       <label className="mt-4 flex h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[.05] px-3">
@@ -4124,9 +4124,9 @@ function DatesDoor({ language, onChange, onHome, onSettings }: { language: Lumen
                 <p className="truncate text-[15px] font-semibold text-white" dir="auto">{item.title}</p>
                 <p className="mt-0.5 truncate text-xs text-white/50">{fullLabel(item.date)} • {cat.label}</p>
                 {item.note && <p className="mt-0.5 truncate text-xs text-white/40" dir="auto">{item.note}</p>}
-                <p className="mt-1 flex items-center gap-1 text-[11px] text-white/40"><Bell className="h-3 w-3 text-[#7de4ad]" strokeWidth={1.9} />{item.remindDays === 0 ? T.dates_remind_same : T.dates_remind.replace('{n}', String(item.remindDays))}</p>
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-white/40"><Bell className="h-3 w-3 text-[var(--color-accent)]" strokeWidth={1.9} />{item.remindDays === 0 ? T.dates_remind_same : T.dates_remind.replace('{n}', String(item.remindDays))}</p>
               </div>
-              <span className={`shrink-0 rounded-xl px-2.5 py-2 text-center text-[11px] font-extrabold leading-tight ${nearest ? 'bg-gradient-to-b from-[#7de4ad] to-[#2eb27e] text-[#06281a] shadow-[0_6px_20px_rgba(46,178,126,.5)]' : 'bg-[#2eb27e]/15 text-[#7de4ad]'}`}>{countdownLabel(T, n)}</span>
+              <span className={`shrink-0 rounded-xl px-2.5 py-2 text-center text-[11px] font-extrabold leading-tight ${nearest ? 'bg-gradient-to-b from-[var(--color-accent)] to-[var(--color-primary)] text-[#06281a] shadow-[0_6px_20px_rgba(46,178,126,.5)]' : 'bg-[var(--color-primary)]/15 text-[var(--color-accent)]'}`}>{countdownLabel(T, n)}</span>
               <span className="flex shrink-0 flex-col gap-1">
                 <button type="button" onClick={() => openEdit(item)} aria-label={T.dates_edit} data-testid={`button-date-edit-${item.id}`} className="grid h-7 w-7 place-items-center rounded-md text-white/50 transition-colors hover:text-white"><Pencil className="h-3.5 w-3.5" strokeWidth={1.8} /></button>
                 <button type="button" onClick={() => remove(item.id)} aria-label={T.dates_delete} data-testid={`button-date-delete-${item.id}`} className="grid h-7 w-7 place-items-center rounded-md text-white/50 transition-colors hover:text-red-400"><Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} /></button>
@@ -4137,11 +4137,11 @@ function DatesDoor({ language, onChange, onHome, onSettings }: { language: Lumen
       </div>
 
       {showForm ? (
-        <form onSubmit={submit} className="mt-4 space-y-2.5 rounded-2xl border border-[#2eb27e]/30 bg-white/[.04] p-4" data-testid="form-date">
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={T.dates_title_ph} dir="auto" data-testid="input-date-title" className="h-11 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white outline-none focus:border-[#2eb27e]/60" />
+        <form onSubmit={submit} className="mt-4 space-y-2.5 rounded-2xl border border-[var(--color-primary)]/30 bg-white/[.04] p-4" data-testid="form-date">
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={T.dates_title_ph} dir="auto" data-testid="input-date-title" className="h-11 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white outline-none focus:border-[var(--color-primary)]/60" />
           <div className="flex gap-2">
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} data-testid="input-date-day" className="h-11 min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white outline-none [color-scheme:dark] focus:border-[#2eb27e]/60" />
-            <select value={remindDays} onChange={(e) => setRemindDays(Number(e.target.value))} data-testid="select-date-remind" aria-label={T.dates_remind_label} className="h-11 shrink-0 cursor-pointer rounded-lg border border-white/10 bg-black/30 px-2 text-sm text-white outline-none focus:border-[#2eb27e]/60">
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} data-testid="input-date-day" className="h-11 min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white outline-none [color-scheme:dark] focus:border-[var(--color-primary)]/60" />
+            <select value={remindDays} onChange={(e) => setRemindDays(Number(e.target.value))} data-testid="select-date-remind" aria-label={T.dates_remind_label} className="h-11 shrink-0 cursor-pointer rounded-lg border border-white/10 bg-black/30 px-2 text-sm text-white outline-none focus:border-[var(--color-primary)]/60">
               {[0, 1, 2, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d === 0 ? T.dates_remind_same : T.dates_remind.replace('{n}', String(d))}</option>)}
             </select>
           </div>
@@ -4149,29 +4149,29 @@ function DatesDoor({ language, onChange, onHome, onSettings }: { language: Lumen
             {CATS.map((c) => {
               const Icon = c.Icon;
               return (
-                <button key={c.key} type="button" onClick={() => setCategory(c.key)} aria-pressed={category === c.key} data-testid={`button-date-cat-${c.key}`} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${category === c.key ? 'border-[#2eb27e] bg-[#2eb27e]/20 text-[#7de4ad]' : 'border-white/10 text-white/55 hover:text-white'}`}>
+                <button key={c.key} type="button" onClick={() => setCategory(c.key)} aria-pressed={category === c.key} data-testid={`button-date-cat-${c.key}`} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${category === c.key ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/20 text-[var(--color-accent)]' : 'border-white/10 text-white/55 hover:text-white'}`}>
                   <span className="grid h-5 w-5 place-items-center rounded-md text-white" style={{ background: c.bg }}><Icon className="h-3 w-3" strokeWidth={2} /></span>{c.label}
                 </button>
               );
             })}
           </div>
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={T.dates_note_ph} dir="auto" data-testid="input-date-note" className="h-11 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white outline-none focus:border-[#2eb27e]/60" />
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={T.dates_note_ph} dir="auto" data-testid="input-date-note" className="h-11 w-full rounded-lg border border-white/10 bg-black/30 px-3 text-sm text-white outline-none focus:border-[var(--color-primary)]/60" />
           <div className="flex gap-2">
-            <button type="submit" disabled={!title.trim() || !date} data-testid="button-date-save" className="h-11 flex-1 rounded-xl bg-gradient-to-b from-[#7de4ad] to-[#2eb27e] text-sm font-bold text-[#06281a] shadow-[0_6px_20px_rgba(46,178,126,.45)] transition-opacity disabled:opacity-50">{T.dates_save}</button>
+            <button type="submit" disabled={!title.trim() || !date} data-testid="button-date-save" className="h-11 flex-1 rounded-xl bg-gradient-to-b from-[var(--color-accent)] to-[var(--color-primary)] text-sm font-bold text-[#06281a] shadow-[0_6px_20px_rgba(46,178,126,.45)] transition-opacity disabled:opacity-50">{T.dates_save}</button>
             <button type="button" onClick={() => { setShowForm(false); setEditing(null); }} data-testid="button-date-cancel" className="h-11 shrink-0 rounded-xl border border-white/15 px-4 text-sm font-medium text-white/60 transition-colors hover:text-white">{T.dates_cancel}</button>
           </div>
         </form>
       ) : (
-        <button type="button" onClick={openAdd} data-testid="button-date-add" className="mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#7de4ad] to-[#2eb27e] text-[16px] font-extrabold text-[#06281a] shadow-[0_10px_30px_rgba(46,178,126,.55)] transition-transform active:scale-[.99]">
+        <button type="button" onClick={openAdd} data-testid="button-date-add" className="mt-4 flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[var(--color-accent)] to-[var(--color-primary)] text-[16px] font-extrabold text-[#06281a] shadow-[0_10px_30px_rgba(46,178,126,.55)] transition-transform active:scale-[.99]">
           <Plus className="h-5 w-5" strokeWidth={2.6} />{T.dates_add}
         </button>
       )}
 
       <nav className="mt-4 flex items-end justify-around border-t border-white/[.07] pt-3" data-testid="nav-dates-bottom">
         <button type="button" onClick={onHome} data-testid="button-dates-home" className="flex w-16 flex-col items-center gap-1 text-[11px] font-medium text-white/50 transition-colors hover:text-white"><HomeIcon className="h-5 w-5" strokeWidth={1.9} />{T.dates_home}</button>
-        <span className="flex w-16 flex-col items-center gap-1 text-[11px] font-bold text-[#7de4ad]"><CalendarDays className="h-5 w-5" strokeWidth={2} />{T.dates_title}<span className="h-1 w-1 rounded-full bg-[#2eb27e]" /></span>
-        <button type="button" onClick={openAdd} aria-label={T.dates_add} data-testid="button-dates-plus" className="-mt-5 grid h-12 w-12 place-items-center rounded-full bg-gradient-to-b from-[#7de4ad] to-[#2eb27e] text-[#06281a] shadow-[0_8px_24px_rgba(46,178,126,.55)] transition-transform active:scale-95"><Plus className="h-6 w-6" strokeWidth={2.6} /></button>
-        <button type="button" onClick={() => void enableNotify()} data-testid="button-dates-alerts" className={`flex w-16 flex-col items-center gap-1 text-[11px] font-medium transition-colors hover:text-white ${notifyState === 'granted' ? 'text-[#7de4ad]' : 'text-white/50'}`}><Bell className="h-5 w-5" strokeWidth={1.9} />{T.dates_alerts}</button>
+        <span className="flex w-16 flex-col items-center gap-1 text-[11px] font-bold text-[var(--color-accent)]"><CalendarDays className="h-5 w-5" strokeWidth={2} />{T.dates_title}<span className="h-1 w-1 rounded-full bg-[var(--color-primary)]" /></span>
+        <button type="button" onClick={openAdd} aria-label={T.dates_add} data-testid="button-dates-plus" className="-mt-5 grid h-12 w-12 place-items-center rounded-full bg-gradient-to-b from-[var(--color-accent)] to-[var(--color-primary)] text-[#06281a] shadow-[0_8px_24px_rgba(46,178,126,.55)] transition-transform active:scale-95"><Plus className="h-6 w-6" strokeWidth={2.6} /></button>
+        <button type="button" onClick={() => void enableNotify()} data-testid="button-dates-alerts" className={`flex w-16 flex-col items-center gap-1 text-[11px] font-medium transition-colors hover:text-white ${notifyState === 'granted' ? 'text-[var(--color-accent)]' : 'text-white/50'}`}><Bell className="h-5 w-5" strokeWidth={1.9} />{T.dates_alerts}</button>
         <button type="button" onClick={onSettings} data-testid="button-dates-settings" className="flex w-16 flex-col items-center gap-1 text-[11px] font-medium text-white/50 transition-colors hover:text-white"><Settings className="h-5 w-5" strokeWidth={1.9} />{T.nav_settings}</button>
       </nav>
     </article>
@@ -4812,7 +4812,7 @@ async function shareEarCard(result: LumenEarResult, language: LumenLanguage): Pr
     const s = 72;
     const grad = ctx.createLinearGradient(cx - s, cy - s, cx + s, cy + s);
     grad.addColorStop(0, '#6ee7b7');
-    grad.addColorStop(1, '#2eb27e');
+    grad.addColorStop(1, 'var(--color-primary)');
     ctx.strokeStyle = grad;
     ctx.lineWidth = 38;
     ctx.lineCap = 'round';
@@ -4830,7 +4830,7 @@ async function shareEarCard(result: LumenEarResult, language: LumenLanguage): Pr
   ctx.fillStyle = '#6ee7b7';
   ctx.font = '600 34px system-ui, sans-serif';
   ctx.fillText(uiText(language).nav_ear, cx, 516);
-  ctx.fillStyle = 'rgba(125,228,173,0.5)';
+  ctx.fillStyle = 'color-mix(in srgb, var(--color-accent) 50%, transparent)';
   ctx.fillRect(cx - 60, 552, 120, 3);
   ctx.textAlign = 'left';
   const song = result.song;
@@ -5712,7 +5712,7 @@ async function shareAnswerAsImage(text: string, language: LumenLanguage): Promis
     const s = 72;
     const grad = ctx.createLinearGradient(cx - s, cy - s, cx + s, cy + s);
     grad.addColorStop(0, '#6ee7b7');
-    grad.addColorStop(1, '#2eb27e');
+    grad.addColorStop(1, 'var(--color-primary)');
     ctx.strokeStyle = grad;
     ctx.lineWidth = 38;
     ctx.lineCap = 'round';
@@ -5730,7 +5730,7 @@ async function shareAnswerAsImage(text: string, language: LumenLanguage): Promis
   ctx.fillStyle = '#6ee7b7';
   ctx.font = '600 34px system-ui, sans-serif';
   ctx.fillText(uiText(language).tagline, cx, 516);
-  ctx.fillStyle = 'rgba(125,228,173,0.5)';
+  ctx.fillStyle = 'color-mix(in srgb, var(--color-accent) 50%, transparent)';
   ctx.fillRect(cx - 60, 552, 120, 3);
   const body = text.length > 640 ? text.slice(0, 640).trimEnd() + '…' : text;
   ctx.fillStyle = '#e8ede6';
@@ -6406,7 +6406,7 @@ function GeneralChat({
   );
 
   return (
-    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" style={{ backgroundImage: 'radial-gradient(ellipse 75% 340px at 50% 0%, rgba(125,228,173,0.13), transparent 70%)' }} dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-general-chat">
+    <article className="luminous-panel rounded-[18px] p-5 sm:p-6" style={{ backgroundImage: 'radial-gradient(ellipse 75% 340px at 50% 0%, color-mix(in srgb, var(--color-accent) 13%, transparent), transparent 70%)' }} dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="container-general-chat">
       <div className="relative flex flex-col items-center pt-2 text-center">
         <DabdoobImg alt="Lumen X" className="h-24 w-24 rounded-full border-2 border-primary object-cover shadow-[0_0_50px_rgba(125,228,173,0.25)]" />
         <div className="mt-4 rounded-2xl border border-white/10 bg-black/40 px-6 py-3">
@@ -6448,7 +6448,7 @@ function GeneralChat({
                   data-testid={`button-example-${id}`}
                   className="group flex items-center gap-2.5 rounded-2xl border border-primary/35 bg-gradient-to-br from-primary/[.14] to-primary/[.04] px-3.5 py-3 text-left shadow-[0_10px_30px_-18px_rgba(46,178,126,.9)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/70 hover:from-primary/[.22] active:translate-y-0 disabled:cursor-wait disabled:opacity-60"
                 >
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#7de4ad] to-[#2eb27e] text-[#06251a] shadow-[inset_0_1px_0_rgba(255,255,255,.45)]">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[var(--color-accent)] to-[var(--color-primary)] text-[#06251a] shadow-[inset_0_1px_0_rgba(255,255,255,.45)]">
                     <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
                   </span>
                   <span className="min-w-0 flex-1 text-[13px] font-semibold leading-5 text-foreground" dir="auto">{label}</span>
@@ -6656,7 +6656,7 @@ function GeneralChat({
         <p className="mt-1 text-xs text-muted-foreground">{T.designed_by}</p>
       </div>
       {callOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center bg-[#060807] px-5 pb-8 pt-14" style={{ backgroundImage: 'radial-gradient(ellipse 90% 55% at 50% 16%, rgba(125,228,173,0.14), transparent 62%)' }} dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="panel-voice-call">
+        <div className="fixed inset-0 z-50 flex flex-col items-center bg-[#060807] px-5 pb-8 pt-14" style={{ backgroundImage: 'radial-gradient(ellipse 90% 55% at 50% 16%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 62%)' }} dir={RTL_LANGS.has(language) ? 'rtl' : 'ltr'} data-testid="panel-voice-call">
           <div className="relative mt-4">
             {(isRecording || callSpeaking) && (<span className="absolute inset-0 animate-ping rounded-full bg-primary/25" />)}
             <DabdoobImg alt="Lumen X" className="relative h-40 w-40 rounded-full border-2 border-primary object-cover shadow-[0_0_60px_rgba(125,228,173,0.3)]" />

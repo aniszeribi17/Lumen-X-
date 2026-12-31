@@ -5,10 +5,10 @@ import { generalChat, analyzeImage, type LumenLanguage } from './api';
 const load = <T,>(k: string, fb: T): T => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? fb; } catch { return fb; } };
 const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full */ } };
 const today = () => new Date().toISOString().slice(0, 10);
-const card = 'rounded-3xl border border-[#7de4ad]/25 p-4 shadow-[0_10px_40px_rgba(0,0,0,.45)]';
+const card = 'rounded-3xl border border-[var(--color-accent)]/25 p-4 shadow-[0_10px_40px_rgba(0,0,0,.45)]';
 const cardStyle = { background: 'linear-gradient(160deg,rgba(10,45,32,.92),rgba(2,18,12,.96))' } as const;
-const inputCls = 'h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#2eb27e]/60';
-const btnCls = 'flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#7de4ad] to-[#2eb27e] px-4 text-sm font-bold text-[#06281a] disabled:opacity-50';
+const inputCls = 'h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[var(--color-primary)]/60';
+const btnCls = 'flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[var(--color-accent)] to-[var(--color-primary)] px-4 text-sm font-bold text-[#06281a] disabled:opacity-50';
 
 export const SOUNDS: { name: string; notes: [number, number][] }[] = [
   { name: 'Emerald Chime', notes: [[880, .18], [1174, .18], [1568, .35]] },
@@ -60,14 +60,14 @@ export default function SevenDoor({ language }: { language: LumenLanguage }) {
     habits: ["Don't break", 'the chain.'], alerts: ['Your alerts.', 'Anywhere.'],
   };
   return (
-    <div className="overflow-hidden rounded-[28px] p-4 text-white" style={{ background: 'radial-gradient(120% 90% at 80% 0%,rgba(46,178,126,.35),rgba(2,18,12,.97) 60%)' }} data-testid="container-seven">
-      <p className="text-sm font-black tracking-wide">Lumen <span className="text-[#7de4ad]">X</span></p>
+    <div className="overflow-hidden rounded-[28px] p-4 text-white" style={{ background: 'radial-gradient(120% 90% at 80% 0%,color-mix(in srgb, var(--color-primary) 35%, transparent),rgba(2,18,12,.97) 60%)' }} data-testid="container-seven">
+      <p className="text-sm font-black tracking-wide">Lumen <span className="text-[var(--color-accent)]">X</span></p>
       <p className="text-[11px] text-white/50">Your life, clearer.</p>
-      <h2 className="mt-3 text-[30px] font-black leading-[1.05]" style={{ fontFamily: 'ui-rounded,system-ui' }}>{heads[tab][0]}<br /><span className="italic text-[#2eb27e]">{heads[tab][1]}</span></h2>
+      <h2 className="mt-3 text-[30px] font-black leading-[1.05]" style={{ fontFamily: 'ui-rounded,system-ui' }}>{heads[tab][0]}<br /><span className="italic text-[var(--color-primary)]">{heads[tab][1]}</span></h2>
       <div className="mt-4 flex gap-1.5 overflow-x-auto pb-1" role="tablist">
         {tabs.map(({ k, label, Icon }) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`button-seven-${k}`} onClick={() => setTab(k)}
-            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-bold ${tab === k ? 'border-[#7de4ad] bg-[#2eb27e]/30 text-white' : 'border-white/15 text-white/60'}`}>
+            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-bold ${tab === k ? 'border-[var(--color-accent)] bg-[var(--color-primary)]/30 text-white' : 'border-white/15 text-white/60'}`}>
             <Icon className="h-3.5 w-3.5" />{label}
           </button>
         ))}
@@ -127,8 +127,8 @@ function DayTab({ L }: { L: LFn }) {
   ];
   return (<div className={card} style={cardStyle}>
     <p className="text-sm text-white/60">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-    <div className="mt-3 rounded-2xl border border-[#7de4ad]/30 bg-[#2eb27e]/15 p-3">
-      <p className="text-[11px] font-bold uppercase tracking-widest text-[#7de4ad]">{L('تركيز واحد', 'One focus')}</p>
+    <div className="mt-3 rounded-2xl border border-[var(--color-accent)]/30 bg-[var(--color-primary)]/15 p-3">
+      <p className="text-[11px] font-bold uppercase tracking-widest text-[var(--color-accent)]">{L('تركيز واحد', 'One focus')}</p>
       <p className="mt-1 text-base font-bold" dir="auto">{focus}</p>
     </div>
     <div className="mt-3 space-y-2">{rows.map(([k, v]) => (
@@ -156,7 +156,7 @@ function WalletTab({ L, language }: { L: LFn; language: LumenLanguage }) {
     setBusy(false);
   };
   return (<div className={card} style={cardStyle}>
-    <p className="text-[11px] font-bold uppercase tracking-widest text-[#7de4ad]">{L('مجموع المصاريف', 'Total spent')}</p>
+    <p className="text-[11px] font-bold uppercase tracking-widest text-[var(--color-accent)]">{L('مجموع المصاريف', 'Total spent')}</p>
     <p className="text-3xl font-black">{total.toLocaleString()}</p>
     <div className="mt-2 flex flex-wrap gap-1.5">{byCat.map(([c, v]) => <span key={c} className="rounded-full border border-white/15 px-2.5 py-1 text-[11px]">{c}: {v.toLocaleString()}</span>)}</div>
     <form className="mt-3 grid grid-cols-[1fr_90px] gap-2" onSubmit={(e) => { e.preventDefault(); const a = parseFloat(amount); if (!label.trim() || !(a > 0)) return; persist([{ id: Date.now(), label: label.trim(), amount: a, cat, at: today() }, ...items]); setLabel(''); setAmount(''); }}>
@@ -165,7 +165,7 @@ function WalletTab({ L, language }: { L: LFn; language: LumenLanguage }) {
       <select value={cat} onChange={(e) => setCat(e.target.value)} className={inputCls} data-testid="select-wallet-cat">{['Food', 'Transport', 'Study', 'Health', 'Fun', 'Other'].map((c) => <option key={c} value={c}>{c}</option>)}</select>
       <button type="submit" className={btnCls} data-testid="button-wallet-add"><Plus className="h-4 w-4" />{L('زيد', 'Add')}</button>
     </form>
-    <label className="mt-2 flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#7de4ad]/40 text-sm font-bold text-[#7de4ad]">
+    <label className="mt-2 flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--color-accent)]/40 text-sm font-bold text-[var(--color-accent)]">
       <Upload className="h-4 w-4" />{busy ? L('يقرا الوصل…', 'Reading receipt…') : L('صور وصل الشراء', 'Scan a receipt')}
       <input type="file" accept="image/*" className="hidden" data-testid="input-wallet-receipt" onChange={(e) => { const f = e.target.files?.[0]; if (f) void receipt(f); }} />
     </label>
@@ -184,7 +184,7 @@ function HealthTab({ L }: { L: LFn }) {
   const set = (patch: Partial<typeof cur>) => { const n = { ...all, [today()]: { ...cur, ...patch } }; setAll(n); save('lumenx_health_v1', n); };
   const ring = (v: number, max: number, label: string, unit: string) => (
     <div className="flex flex-col items-center gap-1">
-      <div className="grid h-20 w-20 place-items-center rounded-full" style={{ background: `conic-gradient(#2eb27e ${Math.min(100, (v / max) * 100)}%,rgba(255,255,255,.08) 0)` }}>
+      <div className="grid h-20 w-20 place-items-center rounded-full" style={{ background: `conic-gradient(var(--color-primary) ${Math.min(100, (v / max) * 100)}%,rgba(255,255,255,.08) 0)` }}>
         <div className="grid h-16 w-16 place-items-center rounded-full bg-[#04150d] text-center"><span className="text-sm font-black">{v}{unit}</span></div>
       </div><span className="text-[11px] text-white/60">{label}</span>
     </div>);
@@ -222,14 +222,14 @@ function VoiceTab({ L, language }: { L: LFn; language: LumenLanguage }) {
     recRef.current = rec; setListening(true); rec.start();
   };
   return (<div className={`${card} text-center`} style={cardStyle}>
-    <img src="/dabdoob-face.png" alt="Dabdoob" className="mx-auto h-24 w-24 rounded-full border-2 border-[#7de4ad]/50 object-cover" />
+    <img src="/dabdoob-face.png" alt="Dabdoob" className="mx-auto h-24 w-24 rounded-full border-2 border-[var(--color-accent)]/50 object-cover" />
     <p className="mt-2 text-xs italic text-white/60">I take the noise. You take the credit.</p>
-    <button type="button" onClick={toggle} data-testid="button-voice-talk" className={`mx-auto mt-4 grid h-20 w-20 place-items-center rounded-full ${listening ? 'animate-pulse bg-red-500' : 'bg-gradient-to-b from-[#7de4ad] to-[#2eb27e]'} text-[#06281a] shadow-[0_10px_35px_rgba(46,178,126,.55)]`}>
+    <button type="button" onClick={toggle} data-testid="button-voice-talk" className={`mx-auto mt-4 grid h-20 w-20 place-items-center rounded-full ${listening ? 'animate-pulse bg-red-500' : 'bg-gradient-to-b from-[var(--color-accent)] to-[var(--color-primary)]'} text-[#06281a] shadow-[0_10px_35px_rgba(46,178,126,.55)]`}>
       <Mic className="h-9 w-9" />
     </button>
     <p className="mt-2 text-sm font-bold">{listening ? L('يسمع فيك…', 'Listening…') : busy ? L('يفكر…', 'Thinking…') : L('اضغط وتكلم مع دبدوب', 'Tap and talk to Dabdoob')}</p>
     {said && <p className="mt-3 rounded-2xl bg-black/25 px-3 py-2 text-sm" dir="auto">{said}</p>}
-    {reply && <p className="mt-2 rounded-2xl border border-[#7de4ad]/25 bg-[#2eb27e]/10 px-3 py-2 text-sm leading-6" dir="auto">{reply}</p>}
+    {reply && <p className="mt-2 rounded-2xl border border-[var(--color-accent)]/25 bg-[var(--color-primary)]/10 px-3 py-2 text-sm leading-6" dir="auto">{reply}</p>}
     <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void ask(said); }}>
       <input value={said} onChange={(e) => setSaid(e.target.value)} placeholder={L('ولا اكتب هنا', 'Or type here')} dir="auto" className={inputCls} data-testid="input-voice-text" />
       <button type="submit" className={btnCls} data-testid="button-voice-send"><Send className="h-4 w-4" /></button>
@@ -252,7 +252,7 @@ function FilesTab({ L, language }: { L: LFn; language: LumenLanguage }) {
     setBusy(false);
   };
   return (<div className={card} style={cardStyle}>
-    <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#7de4ad]/40 text-sm font-bold text-[#7de4ad]">
+    <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--color-accent)]/40 text-sm font-bold text-[var(--color-accent)]">
       <Upload className="h-4 w-4" />{name || L('ارفع ملف نصي ولا PDF', 'Upload a text file or PDF')}
       <input type="file" accept=".txt,.md,.pdf,text/plain,application/pdf" className="hidden" data-testid="input-files-upload" onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f); }} />
     </label>
@@ -264,7 +264,7 @@ function FilesTab({ L, language }: { L: LFn; language: LumenLanguage }) {
         <button type="submit" disabled={busy} className={btnCls} data-testid="button-files-ask"><Send className="h-4 w-4" /></button>
       </form>
     </>}
-    {out && <p className="mt-3 whitespace-pre-wrap rounded-2xl border border-[#7de4ad]/25 bg-black/25 px-3 py-2 text-sm leading-6" dir="auto">{out}</p>}
+    {out && <p className="mt-3 whitespace-pre-wrap rounded-2xl border border-[var(--color-accent)]/25 bg-black/25 px-3 py-2 text-sm leading-6" dir="auto">{out}</p>}
   </div>);
 }
 
@@ -279,12 +279,12 @@ function HabitsTab({ L }: { L: LFn }) {
       <div key={h.id} className="rounded-2xl border border-white/10 bg-black/25 px-3 py-2.5">
         <div className="flex items-center gap-2">
           <button type="button" data-testid={`button-habit-check-${h.id}`} aria-label="check" onClick={() => persist(items.map((x) => x.id === h.id ? { ...x, days: done ? x.days.filter((d) => d !== today()) : [...x.days, today()] } : x))}
-            className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border ${done ? 'border-[#7de4ad] bg-[#2eb27e] text-[#06281a]' : 'border-white/25 text-transparent'}`}><Check className="h-4 w-4" strokeWidth={3} /></button>
+            className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border ${done ? 'border-[var(--color-accent)] bg-[var(--color-primary)] text-[#06281a]' : 'border-white/25 text-transparent'}`}><Check className="h-4 w-4" strokeWidth={3} /></button>
           <span className="min-w-0 flex-1 truncate text-sm font-semibold" dir="auto">{h.name}</span>
           <span className="flex items-center gap-1 text-sm font-black text-orange-400"><Flame className="h-4 w-4" />{streak(h)}</span>
           <button type="button" aria-label="delete" onClick={() => persist(items.filter((x) => x.id !== h.id))} className="text-white/40 hover:text-red-400"><Trash2 className="h-4 w-4" /></button>
         </div>
-        <div className="mt-2 flex gap-1.5 pl-10">{week.map((d) => <span key={d} className={`h-2.5 w-2.5 rounded-full ${h.days.includes(d) ? 'bg-[#2eb27e]' : 'bg-white/15'}`} />)}</div>
+        <div className="mt-2 flex gap-1.5 pl-10">{week.map((d) => <span key={d} className={`h-2.5 w-2.5 rounded-full ${h.days.includes(d) ? 'bg-[var(--color-primary)]' : 'bg-white/15'}`} />)}</div>
       </div>); })}
       {items.length === 0 && <p className="text-sm text-white/50">{L('زيد عادة: دراسة، تدريب… وعلّم كل نهار.', 'Add a habit: study, training… check it daily.')}</p>}
     </div>
@@ -336,25 +336,25 @@ function AlertsTab({ L }: { L: LFn }) {
     setBusy(false);
   };
   return (<div className={card} style={cardStyle}>
-    <p className="flex items-center gap-2 text-sm font-black"><Volume2 className="h-4 w-4 text-[#7de4ad]" />{L('أصوات التذكير العشرة', 'Ten reminder sounds')}</p>
+    <p className="flex items-center gap-2 text-sm font-black"><Volume2 className="h-4 w-4 text-[var(--color-accent)]" />{L('أصوات التذكير العشرة', 'Ten reminder sounds')}</p>
     <div className="mt-3 grid grid-cols-2 gap-2">
       {SOUNDS.map((s, i) => (
         <button key={s.name} type="button" data-testid={`button-sound-${i}`} onClick={() => pick(i)}
-          className={`flex h-11 items-center gap-2 rounded-xl border px-3 text-left text-xs font-bold ${sel === i ? 'border-[#7de4ad] bg-[#2eb27e]/30' : 'border-white/15 text-white/70'}`}>
+          className={`flex h-11 items-center gap-2 rounded-xl border px-3 text-left text-xs font-bold ${sel === i ? 'border-[var(--color-accent)] bg-[var(--color-primary)]/30' : 'border-white/15 text-white/70'}`}>
           <Play className="h-3.5 w-3.5 shrink-0" />{i + 1}. {s.name}
         </button>))}
     </div>
     <button type="button" data-testid="button-sound-voice" aria-pressed={voice} onClick={() => { const n = !voice; setVoice(n); try { localStorage.setItem('lumenx_sound_voice', n ? 'on' : 'off'); } catch { /* ignore */ } if (n) playReminderSound(); }}
-      className={`mt-3 flex h-11 w-full items-center justify-between rounded-xl border px-3 text-sm font-bold ${voice ? 'border-[#7de4ad] bg-[#2eb27e]/25' : 'border-white/15 text-white/70'}`}>
+      className={`mt-3 flex h-11 w-full items-center justify-between rounded-xl border px-3 text-sm font-bold ${voice ? 'border-[var(--color-accent)] bg-[var(--color-primary)]/25' : 'border-white/15 text-white/70'}`}>
       <span>Get up, your reminder has begun.</span><span>{voice ? 'ON' : 'OFF'}</span>
     </button>
     <p className="mt-2 text-[11px] text-white/40">{L('الصوت الخاص يخدم داخل التطبيق. في شاشة القفل، الهاتف يفرض صوتو.', 'Custom sound plays inside the app. On the lock screen, the phone uses its own sound.')}</p>
     <div className="mt-4 border-t border-white/10 pt-3">
-      <p className="flex items-center gap-2 text-sm font-black"><Bell className="h-4 w-4 text-[#7de4ad]" />{L('إشعارات خارج التطبيق', 'Notifications outside the app')}</p>
+      <p className="flex items-center gap-2 text-sm font-black"><Bell className="h-4 w-4 text-[var(--color-accent)]" />{L('إشعارات خارج التطبيق', 'Notifications outside the app')}</p>
       <p className="mt-1 text-xs text-white/50">{L('الحالة', 'Status')}: {pushState}</p>
       <div className="mt-2 flex gap-2">
         <button type="button" disabled={busy} onClick={() => void enablePush()} className={`${btnCls} flex-1`} data-testid="button-push-enable">{L('فعل إشعارات الهاتف', 'Enable phone notifications')}</button>
-        <button type="button" disabled={busy} onClick={() => void testPush()} className="flex h-11 flex-1 items-center justify-center rounded-xl border border-[#7de4ad]/50 text-sm font-bold text-[#7de4ad] disabled:opacity-50" data-testid="button-push-test">{L('ابعت تجربة', 'Send test')}</button>
+        <button type="button" disabled={busy} onClick={() => void testPush()} className="flex h-11 flex-1 items-center justify-center rounded-xl border border-[var(--color-accent)]/50 text-sm font-bold text-[var(--color-accent)] disabled:opacity-50" data-testid="button-push-test">{L('ابعت تجربة', 'Send test')}</button>
       </div>
       {note && <p className="mt-2 text-xs text-white/70">{note}</p>}
     </div>

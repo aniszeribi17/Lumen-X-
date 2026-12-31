@@ -5,12 +5,12 @@ import { generalChat, fetchNews, checkShield, type LumenLanguage } from './api';
 // Seven developments INSIDE the chat core (user rule 2026-12-28): tools, not windows.
 const load = <T,>(k: string, fb: T): T => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? fb; } catch { return fb; } };
 const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full */ } };
-const card = 'rounded-3xl border border-[#7de4ad]/25 p-4 text-white shadow-[0_10px_40px_rgba(0,0,0,.45)]';
+const card = 'rounded-3xl border border-[var(--color-accent)]/25 p-4 text-white shadow-[0_10px_40px_rgba(0,0,0,.45)]';
 const cardStyle = { background: 'linear-gradient(160deg,rgba(10,45,32,.92),rgba(2,18,12,.96))' } as const;
-const inputCls = 'h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#2eb27e]/60';
-const areaCls = 'w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-sm leading-6 text-white outline-none placeholder:text-white/40 focus:border-[#2eb27e]/60';
-const btnCls = 'flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#7de4ad] to-[#2eb27e] px-4 text-sm font-bold text-[#06281a] disabled:opacity-50';
-const outCls = 'mt-3 whitespace-pre-wrap rounded-2xl border border-[#7de4ad]/25 bg-black/25 px-3 py-2.5 text-sm leading-6';
+const inputCls = 'h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[var(--color-primary)]/60';
+const areaCls = 'w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-sm leading-6 text-white outline-none placeholder:text-white/40 focus:border-[var(--color-primary)]/60';
+const btnCls = 'flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[var(--color-accent)] to-[var(--color-primary)] px-4 text-sm font-bold text-[#06281a] disabled:opacity-50';
+const outCls = 'mt-3 whitespace-pre-wrap rounded-2xl border border-[var(--color-accent)]/25 bg-black/25 px-3 py-2.5 text-sm leading-6';
 type LFn = (a: string, e: string) => string;
 type Tool = 'live' | 'coach' | 'negotiator' | 'radar' | 'library' | 'mirror' | 'guardian';
 
@@ -38,17 +38,17 @@ export default function ChatTools({ language, onShortcut }: { language: LumenLan
       <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Your tools">
         {tools.map(({ k, label, Icon }) => (
           <button key={k} type="button" role="tab" aria-selected={open === k} data-testid={`button-tool-${k}`} onClick={() => setOpen(open === k ? null : k)}
-            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-bold ${open === k ? 'border-[#7de4ad] bg-[#2eb27e]/30 text-white' : 'border-[#7de4ad]/30 bg-black/30 text-white/75'}`}>
-            <Icon className="h-3.5 w-3.5 text-[#7de4ad]" />{label}
+            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-bold ${open === k ? 'border-[var(--color-accent)] bg-[var(--color-primary)]/30 text-white' : 'border-[var(--color-accent)]/30 bg-black/30 text-white/75'}`}>
+            <Icon className="h-3.5 w-3.5 text-[var(--color-accent)]" />{label}
           </button>
         ))}
       </div>
       <div className="mt-1.5 flex items-center gap-1.5 overflow-x-auto pb-1" aria-label="Your Shortcuts">
-        <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-white/50"><Zap className="h-3.5 w-3.5 text-[#7de4ad]" />{L('اختصاراتك', 'Your Shortcuts')}</span>
+        <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-white/50"><Zap className="h-3.5 w-3.5 text-[var(--color-accent)]" />{L('اختصاراتك', 'Your Shortcuts')}</span>
         {shortcuts.map(({ d, label, Icon }) => (
           <button key={d} type="button" data-testid={`button-shortcut-${d}`} onClick={() => onShortcut(d)}
             className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-black/25 px-3 py-1.5 text-[11px] font-semibold text-white/70">
-            <Icon className="h-3.5 w-3.5 text-[#7de4ad]" />{label}
+            <Icon className="h-3.5 w-3.5 text-[var(--color-accent)]" />{label}
           </button>
         ))}
       </div>
@@ -148,14 +148,14 @@ function NegotiatorTool({ L, language }: { L: LFn; language: LumenLanguage }) {
   return (<div className={card} style={cardStyle}>
     <p className="text-sm font-black">{L('مفاوضك', 'Your Negotiator')}</p>
     <div className="mt-3 flex flex-wrap gap-1.5">
-      {kinds.map((x) => <button key={x.k} type="button" data-testid={`button-neg-kind-${x.k}`} onClick={() => setKind(x.k)} className={`rounded-full border px-3 py-1.5 text-xs font-bold ${kind === x.k ? 'border-[#7de4ad] bg-[#2eb27e]/30' : 'border-white/15 text-white/60'}`}>{x.label}</button>)}
-      {tones.map((x) => <button key={x.k} type="button" data-testid={`button-neg-tone-${x.k}`} onClick={() => setTone(x.k)} className={`rounded-full border px-3 py-1.5 text-xs font-bold ${tone === x.k ? 'border-[#7de4ad] bg-[#2eb27e]/30' : 'border-white/15 text-white/60'}`}>{x.label}</button>)}
+      {kinds.map((x) => <button key={x.k} type="button" data-testid={`button-neg-kind-${x.k}`} onClick={() => setKind(x.k)} className={`rounded-full border px-3 py-1.5 text-xs font-bold ${kind === x.k ? 'border-[var(--color-accent)] bg-[var(--color-primary)]/30' : 'border-white/15 text-white/60'}`}>{x.label}</button>)}
+      {tones.map((x) => <button key={x.k} type="button" data-testid={`button-neg-tone-${x.k}`} onClick={() => setTone(x.k)} className={`rounded-full border px-3 py-1.5 text-xs font-bold ${tone === x.k ? 'border-[var(--color-accent)] bg-[var(--color-primary)]/30' : 'border-white/15 text-white/60'}`}>{x.label}</button>)}
     </div>
     <textarea value={situation} onChange={(e) => setSituation(e.target.value)} rows={3} placeholder={L('احكي الوضع: لمن، واش حاب تقول؟', 'The situation: to whom, what do you want to say?')} dir="auto" className={`${areaCls} mt-2`} data-testid="input-neg-situation" />
     <button type="button" disabled={busy || !situation.trim()} onClick={() => void draft()} className={`${btnCls} mt-2 w-full`} data-testid="button-neg-draft">{busy ? '…' : L('اكتب الرسالة', 'Draft it')}</button>
     {out && <>
       <p className={outCls} dir="auto">{out}</p>
-      <button type="button" data-testid="button-neg-copy" onClick={() => { void navigator.clipboard?.writeText(out).then(() => setCopied(true)).catch(() => {}); }} className="mt-2 flex h-10 items-center gap-2 rounded-xl border border-[#7de4ad]/50 px-4 text-sm font-bold text-[#7de4ad]">
+      <button type="button" data-testid="button-neg-copy" onClick={() => { void navigator.clipboard?.writeText(out).then(() => setCopied(true)).catch(() => {}); }} className="mt-2 flex h-10 items-center gap-2 rounded-xl border border-[var(--color-accent)]/50 px-4 text-sm font-bold text-[var(--color-accent)]">
         {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}{copied ? L('تنسخت', 'Copied') : L('انسخ', 'Copy')}
       </button>
     </>}
@@ -188,7 +188,7 @@ function RadarTool({ L, language }: { L: LFn; language: LumenLanguage }) {
       <div key={w.id} className="rounded-2xl border border-white/10 bg-black/25 px-3 py-2.5">
         <div className="flex items-center gap-2">
           <span className="min-w-0 flex-1 truncate text-sm font-semibold" dir="auto">{w.topic}</span>
-          <button type="button" disabled={busyId === w.id} data-testid={`button-radar-check-${w.id}`} onClick={() => void check(w)} className="flex items-center gap-1 rounded-lg border border-[#7de4ad]/50 px-2.5 py-1.5 text-xs font-bold text-[#7de4ad] disabled:opacity-50">
+          <button type="button" disabled={busyId === w.id} data-testid={`button-radar-check-${w.id}`} onClick={() => void check(w)} className="flex items-center gap-1 rounded-lg border border-[var(--color-accent)]/50 px-2.5 py-1.5 text-xs font-bold text-[var(--color-accent)] disabled:opacity-50">
             <RefreshCw className={`h-3.5 w-3.5 ${busyId === w.id ? 'animate-spin' : ''}`} />{L('افحص', 'Check')}
           </button>
           <button type="button" aria-label="delete" onClick={() => persist(items.filter((x) => x.id !== w.id))} className="text-white/40 hover:text-red-400"><Trash2 className="h-4 w-4" /></button>
@@ -283,7 +283,7 @@ function GuardianTool({ L, language }: { L: LFn; language: LumenLanguage }) {
     setBusy(false);
   };
   const riskLabel = risk === 'high' ? L('خطر عالي، ما تضغطش', 'High risk, do not tap') : risk === 'medium' ? L('حذر، فيه شك', 'Careful, suspicious') : risk === 'low' ? L('يبان آمن', 'Looks safe') : '';
-  const riskColor = risk === 'high' ? 'border-red-400/60 bg-red-500/15 text-red-200' : risk === 'medium' ? 'border-amber-400/60 bg-amber-500/15 text-amber-200' : 'border-[#7de4ad]/50 bg-[#2eb27e]/15 text-[#7de4ad]';
+  const riskColor = risk === 'high' ? 'border-red-400/60 bg-red-500/15 text-red-200' : risk === 'medium' ? 'border-amber-400/60 bg-amber-500/15 text-amber-200' : 'border-[var(--color-accent)]/50 bg-[var(--color-primary)]/15 text-[var(--color-accent)]';
   return (<div className={card} style={cardStyle}>
     <p className="text-sm font-black">{L('حارسك', 'Your Guardian')}</p>
     <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder={L('الصق الرابط ولا الرسالة المشبوهة قبل ما تضغط', 'Paste the suspicious link or message before you tap')} dir="auto" className={`${areaCls} mt-3`} data-testid="input-guardian-text" />

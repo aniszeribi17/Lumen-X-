@@ -5,12 +5,12 @@ import { generalChat, type LumenLanguage } from './api';
 // Seven POWERS inside the chat core (user rule 2026-12-29): tools, not windows, not shortcuts.
 const load = <T,>(k: string, fb: T): T => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? fb; } catch { return fb; } };
 const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full */ } };
-const card = 'rounded-3xl border border-[#7de4ad]/25 p-4 text-white shadow-[0_10px_40px_rgba(0,0,0,.45)]';
+const card = 'rounded-3xl border border-[var(--color-accent)]/25 p-4 text-white shadow-[0_10px_40px_rgba(0,0,0,.45)]';
 const cardStyle = { background: 'linear-gradient(160deg,rgba(10,45,32,.92),rgba(2,18,12,.96))' } as const;
-const inputCls = 'h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[#2eb27e]/60';
-const areaCls = 'w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-sm leading-6 text-white outline-none placeholder:text-white/40 focus:border-[#2eb27e]/60';
-const btnCls = 'flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#7de4ad] to-[#2eb27e] px-4 text-sm font-bold text-[#06281a] disabled:opacity-50';
-const outCls = 'mt-3 whitespace-pre-wrap rounded-2xl border border-[#7de4ad]/25 bg-black/25 px-3 py-2.5 text-sm leading-6';
+const inputCls = 'h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white outline-none placeholder:text-white/40 focus:border-[var(--color-primary)]/60';
+const areaCls = 'w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-sm leading-6 text-white outline-none placeholder:text-white/40 focus:border-[var(--color-primary)]/60';
+const btnCls = 'flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[var(--color-accent)] to-[var(--color-primary)] px-4 text-sm font-bold text-[#06281a] disabled:opacity-50';
+const outCls = 'mt-3 whitespace-pre-wrap rounded-2xl border border-[var(--color-accent)]/25 bg-black/25 px-3 py-2.5 text-sm leading-6';
 type LFn = (a: string, e: string) => string;
 type Power = 'memory' | 'style' | 'meeting' | 'compare' | 'lesson' | 'focus' | 'travel';
 const replyLang = (language: LumenLanguage) => (language === 'ar' || language === 'dz' ? 'Algerian Arabic' : 'English');
@@ -35,9 +35,9 @@ export default function ChatPowers({ language, userTexts }: { language: LumenLan
       <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Your powers">
         {powers.map(({ k, label, Icon }) => (
           <button key={k} type="button" role="tab" aria-selected={open === k} data-testid={`button-power-${k}`} onClick={() => setOpen(open === k ? null : k)}
-            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-bold ${open === k ? 'border-[#7de4ad] bg-[#2eb27e]/30 text-white' : 'border-[#7de4ad]/30 bg-black/30 text-white/75'}`}>
-            <Icon className="h-3.5 w-3.5 text-[#7de4ad]" />{label}
-            {k === 'focus' && focusUntil > Date.now() && <span className="rounded-full bg-[#2eb27e] px-1.5 py-0.5 text-[10px] font-black text-[#06281a]" data-testid="chip-focus-on">{L('خدام', 'ON')}</span>}
+            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-bold ${open === k ? 'border-[var(--color-accent)] bg-[var(--color-primary)]/30 text-white' : 'border-[var(--color-accent)]/30 bg-black/30 text-white/75'}`}>
+            <Icon className="h-3.5 w-3.5 text-[var(--color-accent)]" />{label}
+            {k === 'focus' && focusUntil > Date.now() && <span className="rounded-full bg-[var(--color-primary)] px-1.5 py-0.5 text-[10px] font-black text-[#06281a]" data-testid="chip-focus-on">{L('خدام', 'ON')}</span>}
           </button>
         ))}
       </div>
@@ -147,7 +147,7 @@ function MeetingPower({ L, language }: { L: LFn; language: LumenLanguage }) {
     {out && <p className={outCls} dir="auto">{out}</p>}
     {savedList.length > 0 && <div className="mt-3 space-y-2">{savedList.slice(0, 5).map((m) => (
       <div key={m.id} className="rounded-2xl border border-white/10 bg-black/25 px-3 py-2.5">
-        <div className="flex items-center gap-2"><p className="min-w-0 flex-1 text-xs font-bold text-[#7de4ad]">{m.title}</p>
+        <div className="flex items-center gap-2"><p className="min-w-0 flex-1 text-xs font-bold text-[var(--color-accent)]">{m.title}</p>
           <button type="button" aria-label="delete" onClick={() => { const n = savedList.filter((x) => x.id !== m.id); setSavedList(n); save('lumenx_meetings_v1', n); }} className="text-white/40 hover:text-red-400"><Trash2 className="h-4 w-4" /></button></div>
         <p className="mt-1 whitespace-pre-wrap text-sm leading-6" dir="auto">{m.body}</p>
       </div>))}</div>}
@@ -197,7 +197,7 @@ function LessonPower({ L, language }: { L: LFn; language: LumenLanguage }) {
   return (<div className={card} style={cardStyle}>
     <div className="flex items-center gap-2">
       <p className="min-w-0 flex-1 text-sm font-black">{L('درسك اليومي', 'Your Daily Lesson')}</p>
-      <span className="flex items-center gap-1 rounded-full bg-[#2eb27e]/25 px-2 py-1 text-xs font-black text-[#7de4ad]" data-testid="text-lesson-streak"><Flame className="h-3.5 w-3.5" />{state.streak}</span>
+      <span className="flex items-center gap-1 rounded-full bg-[var(--color-primary)]/25 px-2 py-1 text-xs font-black text-[var(--color-accent)]" data-testid="text-lesson-streak"><Flame className="h-3.5 w-3.5" />{state.streak}</span>
     </div>
     <div className="mt-3 flex gap-2">
       <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={L('لغة ولا موضوع، مثال: الألمانية', 'Language or topic, e.g. German')} dir="auto" className={inputCls} data-testid="input-lesson-topic" />
@@ -216,7 +216,7 @@ function FocusPower({ L, onChange }: { L: LFn; onChange: (until: number) => void
   return (<div className={card} style={cardStyle}>
     <p className="text-sm font-black">{L('وضع تركيزك', 'Your Focus Mode')}</p>
     <p className="mt-1 text-xs text-white/50">{L('يسكت التذكيرات واللافتات داخل التطبيق حتى تكمل. إشعارات الهاتف تبقى كما هي.', 'Silences in-app reminders and banners until you finish. Phone notifications stay as they are.')}</p>
-    {active && <p className="mt-3 rounded-2xl border border-[#7de4ad]/50 bg-[#2eb27e]/15 px-3 py-2.5 text-sm font-black text-[#7de4ad]" data-testid="text-focus-until">
+    {active && <p className="mt-3 rounded-2xl border border-[var(--color-accent)]/50 bg-[var(--color-primary)]/15 px-3 py-2.5 text-sm font-black text-[var(--color-accent)]" data-testid="text-focus-until">
       {L('التركيز خدام حتى', 'Focus on until')} {new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>}
     <div className="mt-3 grid grid-cols-4 gap-2">
       {[25, 60, 120].map((m) => (
@@ -250,7 +250,7 @@ function TravelPower({ L, language }: { L: LFn; language: LumenLanguage }) {
     {out && <p className={outCls} dir="auto">{out}</p>}
     {plans.length > 0 && <div className="mt-3 space-y-2">{plans.slice(0, 3).map((p) => (
       <div key={p.id} className="rounded-2xl border border-white/10 bg-black/25 px-3 py-2.5">
-        <div className="flex items-center gap-2"><p className="min-w-0 flex-1 truncate text-xs font-bold text-[#7de4ad]" dir="auto">{p.dest}</p>
+        <div className="flex items-center gap-2"><p className="min-w-0 flex-1 truncate text-xs font-bold text-[var(--color-accent)]" dir="auto">{p.dest}</p>
           <button type="button" aria-label="delete" onClick={() => { const n = plans.filter((x) => x.id !== p.id); setPlans(n); save('lumenx_travel_v1', n); }} className="text-white/40 hover:text-red-400"><Trash2 className="h-4 w-4" /></button></div>
       </div>))}</div>}
   </div>);

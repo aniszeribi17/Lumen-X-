@@ -8,14 +8,14 @@
   accent (cyan) #4fe1f8, card #15171e, border #2d3139, radius 0.85rem.
 */
 @theme {
-  --color-background: #0f1015;
+  --color-background: #050505;
   --color-foreground: #f2f3ec;
   --color-border: #2d3139;
   --color-input: #2d3139;
   --color-ring: #2eb27e;
-  --color-card: #15171e;
+  --color-card: #0a0a0a;
   --color-card-foreground: #f2f3ec;
-  --color-popover: #15171e;
+  --color-popover: #0a0a0a;
   --color-popover-foreground: #f2f3ec;
   --color-primary: #2eb27e;
   --color-primary-foreground: #0f1015;
@@ -23,7 +23,7 @@
   --color-secondary-foreground: #f2f3ec;
   --color-muted: #1f2229;
   --color-muted-foreground: #868e9c;
-  --color-accent: #4fe1f8;
+  --color-accent: #7de4ad;
   --color-accent-foreground: #0f1015;
   --color-destructive: #eb635c;
   --color-destructive-foreground: #0f1015;
@@ -57,9 +57,9 @@
   --color-ring: #2563eb;
   --color-accent: #60a5fa;
 }
-:root[data-theme="violet"] { --color-background: #120a24; --color-card: #1d1236; --color-popover: #1d1236; }
-:root[data-theme="ruby"] { --color-background: #240a12; --color-card: #36121d; --color-popover: #36121d; }
-:root[data-theme="sapphire"] { --color-background: #0a1428; --color-card: #12203c; --color-popover: #12203c; }
+:root[data-theme="violet"] { --color-background: #050505; --color-card: #0a0a0a; --color-popover: #0a0a0a; }
+:root[data-theme="ruby"] { --color-background: #050505; --color-card: #0a0a0a; --color-popover: #0a0a0a; }
+:root[data-theme="sapphire"] { --color-background: #050505; --color-card: #0a0a0a; --color-popover: #0a0a0a; }
 :root:not([data-theme="emerald"]) [class*="7de4ad"],
 :root:not([data-theme="emerald"]) [class*="2eb27e"] {
   border-color: color-mix(in srgb, var(--color-primary) 45%, transparent) !important;
@@ -214,7 +214,7 @@ select option {
 }
 
 .signal-line {
-  background: linear-gradient(90deg, #2eb27e, #4fe1f8);
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
 }
 
 .luminous-panel {
@@ -390,3 +390,9 @@ select option {
     opacity: 1;
   }
 }
+
+/* Pure crystal: user bubble deep primary -> primary, no white/cyan, all themes */
+[class*="from-[#4fe1f8]"], [class*="from-accent"], [class*="to-[#2eb27e]"] {
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 72%, #000), var(--color-primary)) !important;
+}
+body { background-color: #050505; }
