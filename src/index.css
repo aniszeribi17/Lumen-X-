@@ -60,6 +60,17 @@
 :root[data-theme="violet"] { --color-background: #120a24; --color-card: #1d1236; --color-popover: #1d1236; }
 :root[data-theme="ruby"] { --color-background: #240a12; --color-card: #36121d; --color-popover: #36121d; }
 :root[data-theme="sapphire"] { --color-background: #0a1428; --color-card: #12203c; --color-popover: #12203c; }
+:root:not([data-theme="emerald"]) [class*="7de4ad"],
+:root:not([data-theme="emerald"]) [class*="2eb27e"] {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, transparent) !important;
+  color: var(--color-accent) !important;
+}
+:root:not([data-theme="emerald"]) .lumen-shell::before {
+  background: radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--color-primary) 28%, transparent), transparent 60%) !important;
+}
+:root:not([data-theme="emerald"]) [class*="shadow-"] {
+  box-shadow: 0 0 42px color-mix(in srgb, var(--color-primary) 35%, transparent) !important;
+}
 
 
 @layer base {
