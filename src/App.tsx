@@ -218,6 +218,14 @@ function Home() {
   const [signatureOn, setSignatureOn] = useState<boolean>(() => {
     try { return window.localStorage.getItem('lumenx_signature') !== 'off'; } catch { return true; }
   });
+    const [crystalTheme, setCrystalTheme] = useState<string>(() => {
+    try { return window.localStorage.getItem('lumenx_crystal_theme') || 'emerald'; } catch { return 'emerald'; }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = crystalTheme;
+    try { window.localStorage.setItem('lumenx_crystal_theme', crystalTheme); } catch { /* ignore */ }
+  }, [crystalTheme]);
+  
 
   useEffect(() => {
     let signaturePlayed = false;
