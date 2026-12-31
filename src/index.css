@@ -99,6 +99,10 @@
 :root:not([data-theme="emerald"]) [class*="bg-[radial"] {
   background-image: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--color-primary) 30%, transparent), transparent 65%) !important;
 }
+:root[data-theme="violet"] [style*="background-image"] { filter: hue-rotate(95deg); }
+:root[data-theme="ruby"] [style*="background-image"] { filter: hue-rotate(210deg); }
+:root[data-theme="sapphire"] [style*="background-image"] { filter: hue-rotate(65deg); }
+:root:not([data-theme="emerald"]) .lumen-shell { background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--color-primary) 18%, #050505), #050505 65%) !important; }
 
 
 
