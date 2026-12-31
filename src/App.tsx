@@ -1953,7 +1953,7 @@ function Home() {
                             { value: 'ruby', label: 'Ruby', color: '#e11d48' },
                             { value: 'sapphire', label: 'Sapphire', color: '#2563eb' },
                           ].map((option) => (
-                            <button key={option.value} type="button" onClick={() => setCrystalTheme(option.value)} className="flex items-center gap-2 rounded-full border border-white/20 px-3 py-2 text-sm font-bold text-white" style={{ background: `linear-gradient(135deg, ${option.color}, #0f1015)`, boxShadow: crystalTheme === option.value ? `0 0 18px ${option.color}` : 'none' }}>
+                            <button key={option.value} type="button" onClick={() => setCrystalTheme(option.value)} className="flex items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-sm font-bold text-white backdrop-blur transition-all" style={{ background: 'rgba(255,255,255,0.04)', borderColor: crystalTheme === option.value ? option.color : 'rgba(255,255,255,0.12)', boxShadow: crystalTheme === option.value ? `0 0 22px ${option.color}66, inset 0 1px 0 rgba(255,255,255,0.25)` : 'inset 0 1px 0 rgba(255,255,255,0.08)' }}>
                               <span className="h-4 w-4 rounded-full border border-white/40" style={{ background: option.color }} />
                               {option.label}
                             </button>
