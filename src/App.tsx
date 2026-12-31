@@ -1944,6 +1944,23 @@ function Home() {
                         </div>
                       </div>
                       <VoicePicker language={language} />
+                                            <div>
+                        <p className="text-sm font-medium text-foreground">Crystal color</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {[
+                            { value: 'emerald', label: 'Emerald', color: '#2eb27e' },
+                            { value: 'violet', label: 'Violet', color: '#8b5cf6' },
+                            { value: 'ruby', label: 'Ruby', color: '#e11d48' },
+                            { value: 'sapphire', label: 'Sapphire', color: '#2563eb' },
+                          ].map((option) => (
+                            <button key={option.value} type="button" onClick={() => setCrystalTheme(option.value)} className="flex items-center gap-2 rounded-full border border-white/20 px-3 py-2 text-sm font-bold text-white" style={{ background: `linear-gradient(135deg, ${option.color}, #0f1015)`, boxShadow: crystalTheme === option.value ? `0 0 18px ${option.color}` : 'none' }}>
+                              <span className="h-4 w-4 rounded-full border border-white/40" style={{ background: option.color }} />
+                              {option.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
                       <div className="flex items-center justify-between gap-3">
                         <p className="text-sm font-medium text-foreground">{T.signature_sound}</p>
                         <button type="button" role="switch" aria-checked={signatureOn} data-testid="button-settings-signature" onClick={() => { const next = !signatureOn; setSignatureOn(next); try { window.localStorage.setItem('lumenx_signature', next ? 'on' : 'off'); } catch { /* ignore */ } }} className={signatureOn ? 'relative h-7 w-12 shrink-0 rounded-full bg-primary transition-colors' : 'relative h-7 w-12 shrink-0 rounded-full bg-muted transition-colors'}>
