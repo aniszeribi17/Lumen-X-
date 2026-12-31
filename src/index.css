@@ -101,7 +101,8 @@
 }
 :root:not([data-theme="emerald"]) [class*="from-[#4fe1f8]"],
 :root:not([data-theme="emerald"]) [class*="to-[#2eb27e]"] {
-  background-image: linear-gradient(135deg, var(--color-accent), var(--color-primary)) !important;
+    background-image: linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 72%, #000), var(--color-primary)) !important;
+  
 }
 
 
