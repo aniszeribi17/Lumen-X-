@@ -57,6 +57,9 @@
   --color-ring: #2563eb;
   --color-accent: #60a5fa;
 }
+:root[data-theme="violet"] { --color-background: #120a24; --color-card: #1d1236; --color-popover: #1d1236; }
+:root[data-theme="ruby"] { --color-background: #240a12; --color-card: #36121d; --color-popover: #36121d; }
+:root[data-theme="sapphire"] { --color-background: #0a1428; --color-card: #12203c; --color-popover: #12203c; }
 
 
 @layer base {
