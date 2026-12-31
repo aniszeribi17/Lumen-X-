@@ -93,6 +93,12 @@
   border-color: color-mix(in srgb, var(--color-primary) 50%, transparent) !important;
 }
 :root[data-theme="violet"] [class*="rounded-3xl"] { filter: hue-rotate(0deg); }
+:root[data-theme="violet"] img { filter: hue-rotate(95deg); }
+:root[data-theme="ruby"] img { filter: hue-rotate(210deg); }
+:root[data-theme="sapphire"] img { filter: hue-rotate(65deg); }
+:root:not([data-theme="emerald"]) [class*="bg-[radial"] {
+  background-image: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--color-primary) 30%, transparent), transparent 65%) !important;
+}
 
 
 
